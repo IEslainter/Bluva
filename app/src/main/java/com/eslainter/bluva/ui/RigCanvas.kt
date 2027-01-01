@@ -76,8 +76,9 @@ internal fun RigCanvas(
                             val nearest = rig.parts.asSequence()
                                 .filter { it.visible }
                                 .map { part ->
+                                    val worldPosition = RigHierarchyEngine.worldTransform(rig, part.id).position
                                     val screen = Offset(size.width / 2f, size.height / 2f) +
-                                        Offset(part.transform.position.x, part.transform.position.y)
+                                        Offset(worldPosition.x, worldPosition.y)
                                     part to (screen - tap).getDistance()
                                 }
                                 .filter { it.second < 52f }
@@ -110,8 +111,8 @@ internal fun RigCanvas(
                             onMovePart(
                                 selected.id,
                                 RigVector(
-                                    selected.transform.position.x + dragAmount.x,
-                                    selected.transform.position.y + dragAmount.y
+                                    RigHierarchyEngine.worldTransform(rig, selected.id).position.x + dragAmount.x,
+                                    RigHierarchyEngine.worldTransform(rig, selected.id).position.y + dragAmount.y
                                 )
                             )
                         }
