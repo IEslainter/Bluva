@@ -82,7 +82,7 @@ internal fun RigCanvas(
                         val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.mesh.enabled }
                         val nearestVertex = selected?.mesh?.vertices
                             ?.map { vertex ->
-                                vertex to (rigPointOnScreen(selected, vertex.position.x, vertex.position.y, size.width, size.height) - tap).getDistance()
+                                vertex to (rigPointOnScreen(rig, selected, vertex.position.x, vertex.position.y, size.width, size.height) - tap).getDistance()
                             }
                             ?.filter { it.second < 20f }
                             ?.minByOrNull { it.second }
@@ -172,13 +172,14 @@ internal fun RigCanvas(
                         } else if (selected != null && selectedVertexId != null && selected.mesh.enabled) {
                             val vertex = selected.mesh.vertices.firstOrNull { it.id == selectedVertexId }
                             if (vertex != null) {
-                                val radians = Math.toRadians(selected.transform.rotation.toDouble())
+                                val vertexWorld = RigHierarchyEngine.worldTransform(rig, selected.id)
+                                val radians = Math.toRadians(vertexWorld.rotation.toDouble())
                                 val cosine = kotlin.math.cos(radians).toFloat()
                                 val sine = kotlin.math.sin(radians).toFloat()
                                 val dx = (dragAmount.x * cosine + dragAmount.y * sine) /
-                                    selected.transform.scaleX.coerceAtLeast(0.001f)
+                                    vertexWorld.scaleX.coerceAtLeast(0.001f)
                                 val dy = (-dragAmount.x * sine + dragAmount.y * cosine) /
-                                    selected.transform.scaleY.coerceAtLeast(0.001f)
+                                    vertexWorld.scaleY.coerceAtLeast(0.001f)
                                 onMoveVertex(
                                     selected.id,
                                     vertex.id,
@@ -341,12 +342,12 @@ internal fun RigCanvas(
 }
 
 
-private fun rigPointOnScreen(part: RigPart, x: Float, y: Float, width: Int, height: Int): Offset {
-    val sx = x * part.transform.scaleX
-    val sy = y * part.transform.scaleY
-    val radians = Math.toRadians(part.transform.rotation.toDouble())
+private fun rigPointOnScreen(rig: RigCharacter, part: RigPart, x: Float, y: Float, width: Int, height: Int): Offset {
+    val world = RigHierarchyEngine.worldTransform(rig, part.id)
+    val radians = Math.toRadians(world.rotation.toDouble())
+    val sx = x * world.scaleX
+    val sy = y * world.scaleY
     val rotatedX = sx * kotlin.math.cos(radians).toFloat() - sy * kotlin.math.sin(radians).toFloat()
     val rotatedY = sx * kotlin.math.sin(radians).toFloat() + sy * kotlin.math.cos(radians).toFloat()
-    return Offset(width / 2f, height / 2f) +
-        Offset(part.transform.position.x + rotatedX, part.transform.position.y + rotatedY)
+    return Offset(width / 2f, height / 2f) + Offset(world.position.x + rotatedX, world.position.y + rotatedY)
 }
