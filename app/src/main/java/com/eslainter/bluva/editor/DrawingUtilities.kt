@@ -143,3 +143,22 @@ fun distance(
 
 fun distanceToSegment(
     p: DrawingPoint,
+    a: DrawingPoint,
+    b: DrawingPoint
+): Float {
+    val dx = b.x - a.x
+    val dy = b.y - a.y
+    val lengthSquared = dx * dx + dy * dy
+
+    if (lengthSquared == 0f) return distance(p, a)
+
+    val projection = (
+        ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared
+    ).coerceIn(0f, 1f)
+
+    val nearest = DrawingPoint(
+        a.x + projection * dx,
+        a.y + projection * dy
+    )
+    return distance(p, nearest)
+}
