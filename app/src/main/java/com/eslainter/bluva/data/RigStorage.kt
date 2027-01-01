@@ -52,7 +52,7 @@ object RigStorage {
         put("style", r.style); put("category", r.category); put("readOnly", r.readOnly); put("version", r.version); put("updatedAt", r.updatedAt)
         put("parts", JSONArray().apply { r.parts.forEach { p -> put(JSONObject().apply {
             put("id", p.id); put("name", p.name); put("parentId", p.parentId); put("visible", p.visible); put("locked", p.locked)
-            put("depth", p.depth); put("pivot", vector(p.pivot)); put("transform", transform(p.transform)); put("strokes", strokes(p.strokes))
+            put("depth", p.depth); put("pivot", vector(p.pivot)); put("transform", transform(p.transform)); put("strokes", strokes(p.strokes)); put("imageDataBase64", p.imageDataBase64); put("imageWidth", p.imageWidth); put("imageHeight", p.imageHeight)
             put("anchors", JSONArray().apply { p.anchors.forEach { a -> put(JSONObject().put("id", a.id).put("name", a.name).put("position", vector(a.position)).put("connectedAnchorId", a.connectedAnchorId)) } })
             put("mesh", JSONObject().apply { put("columns", p.mesh.columns); put("rows", p.mesh.rows); put("enabled", p.mesh.enabled); put("vertices", JSONArray().apply { p.mesh.vertices.forEach { v -> put(JSONObject().put("id", v.id).put("position", vector(v.position)).put("weight", v.weight)) } }) })
             put("mask", JSONObject().apply { put("enabled", p.mask.enabled); put("mode", p.mask.mode); put("combination", p.mask.combination); put("sharedMaskId", p.mask.sharedMaskId); put("points", JSONArray().apply { p.mask.points.forEach { put(vector(it.position)) } }) })
@@ -95,7 +95,7 @@ object RigStorage {
                 parentId = p.optString("parentId").takeIf { it.isNotBlank() }, visible = p.optBoolean("visible", true),
                 locked = p.optBoolean("locked", false), depth = p.optDouble("depth", 0.0).toFloat(),
                 pivot = readVector(p.optJSONObject("pivot")), transform = readTransform(p.optJSONObject("transform")),
-                strokes = readStrokes(p.optJSONArray("strokes")), anchors = anchors,
+                strokes = readStrokes(p.optJSONArray("strokes")), imageDataBase64 = p.optString("imageDataBase64").takeIf { it.isNotBlank() && it != "null" }, imageWidth = p.optInt("imageWidth", 0).coerceIn(0, 8192), imageHeight = p.optInt("imageHeight", 0).coerceIn(0, 8192), anchors = anchors,
                 mesh = RigMesh(m.optInt("columns", 2).coerceIn(2, 64), m.optInt("rows", 2).coerceIn(2, 64), vertices, m.optBoolean("enabled", false)),
                 mask = RigMask(mask.optBoolean("enabled", false), mask.optString("mode", "PAINT"), mask.optString("combination", "UNION"), maskPoints, mask.optString("sharedMaskId").takeIf { it.isNotBlank() }),
                 variants = variants, keyframes = keyframes,
