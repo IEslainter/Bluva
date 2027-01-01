@@ -1,5 +1,9 @@
 package com.eslainter.bluva
 
+import com.eslainter.bluva.data.AnimationProject
+import com.eslainter.bluva.ui.accent
+import com.eslainter.bluva.ui.textMain
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
