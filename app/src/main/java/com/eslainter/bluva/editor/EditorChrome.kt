@@ -20,7 +20,13 @@ fun EditorTopBar(
     project: AnimationProject,
     onBack: () -> Unit,
     onFps: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    playing: Boolean,
+    frameIndex: Int,
+    frameCount: Int,
+    onPlay: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().height(38.dp),
@@ -32,12 +38,12 @@ fun EditorTopBar(
         }
         Text(project.name, color = textMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton(onClick = onFps, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
-                Text("${project.fps} FPS", color = accent, fontSize = 10.sp)
-            }
-            TextButton(onClick = onSettings, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
-                Text("⚙", color = textMain, fontSize = 14.sp)
-            }
+            TextButton(onClick = onPrevious, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)) { Text("◀", color = textMain, fontSize = 10.sp) }
+            TextButton(onClick = onPlay, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 2.dp)) { Text(if (playing) "Ⅱ" else "▶", color = accent, fontSize = 13.sp) }
+            TextButton(onClick = onNext, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)) { Text("▶|", color = textMain, fontSize = 10.sp) }
+            Text("${frameIndex + 1}/$frameCount", color = Color.Gray, fontSize = 8.sp)
+            TextButton(onClick = onFps, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) { Text("${project.fps} FPS", color = accent, fontSize = 9.sp) }
+            TextButton(onClick = onSettings, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) { Text("⚙", color = textMain, fontSize = 13.sp) }
         }
     }
 }
