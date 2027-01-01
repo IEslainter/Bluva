@@ -49,4 +49,10 @@ class RigJointEngineTest {
         val joint = RigJoint(partAId = "body", partBId = "arm", type = "HINGE")
         assertNull(RigJointEngine.validate(rig(joint), joint))
     }
+
+    @Test
+    fun legacyRotationJointTypeStillUsesLimits() {
+        val joint = RigJoint(partAId = "body", partBId = "arm", type = "ROTATION", minRotation = -15f, maxRotation = 25f)
+        assertEquals(25f, RigJointEngine.constrainLocalRotation(rig(joint), "arm", 80f), 0.001f)
+    }
 }
