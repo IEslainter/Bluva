@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.delay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -121,7 +122,19 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
     var poseName by remember(rig.id) { mutableStateOf("Pose nueva") }
     var previewFrame by remember(rig.id) { mutableFloatStateOf(0f) }
     var interpolation by remember(rig.id) { mutableStateOf(RigInterpolation.LINEAR) }
+    var isPlaying by remember(rig.id) { mutableStateOf(false) }
+    var playbackFps by remember(rig.id) { mutableIntStateOf(24) }
     val maxPreviewFrame = maxOf(60, rig.parts.flatMap { it.keyframes }.maxOfOrNull { it.frame } ?: 0)
+    LaunchedEffect(isPlaying, playbackFps, maxPreviewFrame, rig.id) {
+        while (isPlaying) {
+            delay((1000L / playbackFps.coerceIn(1, 60)).coerceAtLeast(1L))
+            if (previewFrame.toInt() >= maxPreviewFrame) {
+                previewFrame = 0f
+            } else {
+                previewFrame += 1f
+            }
+        }
+    }
     val evaluatedPreview = RigAnimationEngine.evaluate(rig, previewFrame.toInt(), interpolation)
     val evaluatedRig = remember(rig, previewFrame, interpolation) {
         RigControllerEngine.apply(RigAnimationEngine.evaluateCharacter(rig, previewFrame.toInt(), interpolation))
@@ -413,7 +426,25 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
         }
         item {
             ModuleCard("05 · Timeline, poses y variantes", "${rig.poses.size} poses guardadas") {
-                Text("Vista previa del fotograma: ${previewFrame.toInt()}", color = textMain, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Fotograma ${previewFrame.toInt()}", color = textMain, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { isPlaying = !isPlaying }) {
+                        Text(if (isPlaying) "Pausar" else "Reproducir")
+                    }
+                    TextButton(onClick = { isPlaying = false; previewFrame = 0f }) { Text("Inicio") }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("FPS", color = Color.Gray, fontSize = 10.sp)
+                    listOf(12, 24, 30, 60).forEach { fps ->
+                        TextButton(
+                            onClick = { playbackFps = fps },
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Text(fps.toString(), color = if (playbackFps == fps) accent else Color.Gray, fontSize = 10.sp)
+                        }
+                    }
+                    Text("${playbackFps} fps", color = accent, fontSize = 9.sp)
+                }
                 Slider(
                     value = previewFrame,
                     onValueChange = { previewFrame = it },
