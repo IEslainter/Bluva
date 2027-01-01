@@ -53,5 +53,11 @@ data class AnimationProject(
     val canvasWidth: Int = 1920,
     val canvasHeight: Int = 1080,
     val showGrid: Boolean = false,
+    val audioUri: String = "",
+    val audioName: String = "",
+    val audioOffsetMs: Int = 0,
+    val audioVolume: Float = 1f,
+    val lipSyncCues: Map<Int, String> = emptyMap(),
+    val brushPreset: String = "Lápiz",
     val updatedAt: Long = System.currentTimeMillis()
 )
