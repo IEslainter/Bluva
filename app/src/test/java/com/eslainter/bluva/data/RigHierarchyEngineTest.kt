@@ -1,0 +1,39 @@
+package com.eslainter.bluva.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RigHierarchyEngineTest {
+    @Test
+    fun childPositionIsRotatedAndScaledByParent() {
+        val parent = RigPart(id = "body", transform = RigTransform(
+            position = RigVector(10f, 20f), rotation = 90f, scaleX = 2f, scaleY = 2f
+        ))
+        val child = RigPart(id = "arm", parentId = "body", transform = RigTransform(position = RigVector(5f, 0f)))
+        val world = RigHierarchyEngine.worldTransform(RigCharacter(parts = listOf(parent, child)), "arm")
+        assertEquals(10f, world.position.x, 0.01f)
+        assertEquals(30f, world.position.y, 0.01f)
+        assertEquals(90f, world.rotation, 0.01f)
+        assertEquals(2f, world.scaleX, 0.01f)
+    }
+
+    @Test
+    fun rejectsSelfParentingAndCycles() {
+        val root = RigPart(id = "root")
+        val child = RigPart(id = "child", parentId = "root")
+        val rig = RigCharacter(parts = listOf(root, child))
+        assertFalse(RigHierarchyEngine.canParent(rig, "root", "root"))
+        assertFalse(RigHierarchyEngine.canParent(rig, "root", "child"))
+        assertTrue(RigHierarchyEngine.canParent(rig, "child", null))
+    }
+
+    @Test
+    fun missingParentLeavesPartInLocalSpace() {
+        val child = RigPart(id = "child", parentId = "missing", transform = RigTransform(position = RigVector(7f, 9f)))
+        val world = RigHierarchyEngine.worldTransform(RigCharacter(parts = listOf(child)), "child")
+        assertEquals(7f, world.position.x, 0.001f)
+        assertEquals(9f, world.position.y, 0.001f)
+    }
+}
