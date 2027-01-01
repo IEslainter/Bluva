@@ -22,8 +22,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.eslainter.bluva.data.AnimationLayer
 import com.eslainter.bluva.data.AnimationProject
 import com.eslainter.bluva.data.ProjectStorage
+import com.eslainter.bluva.data.RigCharacter
+import com.eslainter.bluva.data.RigStorage
 import com.eslainter.bluva.editor.AnimationEditor
 import com.eslainter.bluva.ui.ProjectHome
+import com.eslainter.bluva.ui.RigLibraryScreen
 import com.eslainter.bluva.ui.bg
 import com.eslainter.bluva.ui.bluvaTypography
 import com.eslainter.bluva.ui.applyBluvaAppearance
@@ -49,6 +52,8 @@ fun BluvaApp() {
         }
     }
     var active by remember { mutableStateOf<AnimationProject?>(null) }
+    var showRigLibrary by remember { mutableStateOf(false) }
+    val rigs = remember { mutableStateListOf<RigCharacter>().apply { addAll(RigStorage.loadAll(context)) } }
     var pendingExport by remember { mutableStateOf<AnimationProject?>(null) }
     val preferences = remember { context.getSharedPreferences("bluva_preferences", android.content.Context.MODE_PRIVATE) }
     var desktopMode by remember { mutableStateOf(preferences.getBoolean("desktop_mode", false)) }
@@ -162,7 +167,33 @@ fun BluvaApp() {
 
     MaterialTheme(colorScheme = colors, typography = bluvaTypography) {
         Surface(Modifier.fillMaxSize(), color = bg) {
-            if (active == null) {
+            if (showRigLibrary) {
+                RigLibraryScreen(
+                    rigs = rigs,
+                    onCreate = { rig ->
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RigStorage.save(context, rig, false) }.onSuccess {
+                                withContext(Dispatchers.Main) { rigs.removeAll { it.id == rig.id }; rigs.add(0, rig) }
+                            }.onFailure { error -> withContext(Dispatchers.Main) { Toast.makeText(context, error.message ?: "No se pudo crear el rig", Toast.LENGTH_LONG).show() } }
+                        }
+                    },
+                    onSave = { rig ->
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RigStorage.save(context, rig) }.onSuccess {
+                                val saved = RigStorage.load(context, rig.id) ?: rig
+                                withContext(Dispatchers.Main) { val index = rigs.indexOfFirst { it.id == rig.id }; if (index >= 0) rigs[index] = saved else rigs.add(0, saved) }
+                            }.onFailure { error -> withContext(Dispatchers.Main) { Toast.makeText(context, error.message ?: "No se pudo guardar el rig", Toast.LENGTH_LONG).show() } }
+                        }
+                    },
+                    onDelete = { rig ->
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RigStorage.delete(context, rig.id) }
+                            withContext(Dispatchers.Main) { rigs.removeAll { it.id == rig.id } }
+                        }
+                    },
+                    onBack = { showRigLibrary = false }
+                )
+            } else if (active == null) {
                 ProjectHome(
                     projects = projects,
                     onCreate = { name, fps, canvasWidth, canvasHeight ->
@@ -197,6 +228,7 @@ fun BluvaApp() {
                         pendingExport = project
                         exportLauncher.launch(project.name + ".bluva")
                     },
+                    onOpenRigs = { showRigLibrary = true },
                     desktopMode = desktopMode,
                     onDesktopMode = {
                         desktopMode = it
