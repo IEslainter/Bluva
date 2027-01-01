@@ -79,6 +79,7 @@ object ProjectStorage {
             put("cameraOffsetX", project.cameraOffsetX.coerceIn(-2000f, 2000f))
             put("cameraOffsetY", project.cameraOffsetY.coerceIn(-2000f, 2000f))
             put("playbackMode", project.playbackMode)
+            put("playbackStartFrame", project.playbackStartFrame.coerceIn(0, project.frames.lastIndex.coerceAtLeast(0)))
             put("canvasWidth", project.canvasWidth.coerceIn(256, 4096))
             put("canvasHeight", project.canvasHeight.coerceIn(256, 4096))
             put("showGrid", project.showGrid)
@@ -217,6 +218,7 @@ object ProjectStorage {
                         cameraOffsetX = json.optDouble("cameraOffsetX", 0.0).toFloat().coerceIn(-2000f, 2000f),
                         cameraOffsetY = json.optDouble("cameraOffsetY", 0.0).toFloat().coerceIn(-2000f, 2000f),
                         playbackMode = json.optString("playbackMode", "LOOP")
+                        playbackStartFrame = json.optInt("playbackStartFrame", 0).coerceIn(0, frames.lastIndex.coerceAtLeast(0)),
                             .takeIf { it in setOf("LOOP", "ONCE", "PING_PONG") } ?: "LOOP",
                         canvasWidth = json.optInt("canvasWidth", 1920).coerceIn(256, 4096),
                         canvasHeight = json.optInt("canvasHeight", 1080).coerceIn(256, 4096),
