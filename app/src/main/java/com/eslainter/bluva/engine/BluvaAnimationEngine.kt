@@ -16,11 +16,10 @@ enum class AnimationPlaybackMode {
 }
 
 /**
- * Independent playback clock for Bluva.
+ * Playback clock independent from Compose.
  *
- * Uses a monotonic clock, owns one playback job, supports a frame range and
- * three playback modes, and skips overdue frames instead of producing bursts
- * of UI updates after the app has been paused by the operating system.
+ * Exposure is measured in base-frame ticks: at 12 FPS, an exposure of 2
+ * keeps the same cel visible for 2/12 of a second.
  */
 class BluvaAnimationEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -35,82 +34,75 @@ class BluvaAnimationEngine {
         startFrame: Int,
         endFrame: Int = frameCount - 1,
         mode: AnimationPlaybackMode = AnimationPlaybackMode.LOOP,
+        frameExposures: List<Int> = emptyList(),
         onFrame: (Int) -> Unit,
         onFinished: () -> Unit = {}
     ) {
         stop()
-
         if (frameCount <= 0) {
             onFinished()
             return
         }
 
-        val firstFrame = minOf(startFrame, endFrame).coerceIn(0, frameCount - 1)
-        val lastFrame = maxOf(startFrame, endFrame).coerceIn(0, frameCount - 1)
-        if (firstFrame == lastFrame) {
-            onFrame(firstFrame)
+        val first = minOf(startFrame, endFrame).coerceIn(0, frameCount - 1)
+        val last = maxOf(startFrame, endFrame).coerceIn(0, frameCount - 1)
+        if (first == last) {
+            onFrame(first)
             if (mode == AnimationPlaybackMode.ONCE) onFinished()
             return
         }
 
-        val safeFps = fps.coerceIn(1, 60)
-        val frameDurationNanos = 1_000_000_000L / safeFps
+        val baseDuration = 1_000_000_000L / fps.coerceIn(1, 60)
+        fun durationFor(frame: Int): Long {
+            val exposure = frameExposures.getOrNull(frame)?.coerceIn(1, 24) ?: 1
+            return baseDuration * exposure
+        }
+
         playbackJob = scope.launch {
-            val rangeSize = (lastFrame - firstFrame + 1).toLong()
-            var currentFrame = startFrame.coerceIn(firstFrame, lastFrame)
-            var direction = if (currentFrame == lastFrame) -1 else 1
-            var nextDeadline = System.nanoTime() + frameDurationNanos
+            var frame = startFrame.coerceIn(first, last)
+            var direction = if (frame == last) -1 else 1
+            var deadline = System.nanoTime() + durationFor(frame)
 
             while (isActive) {
-                val remainingNanos = nextDeadline - System.nanoTime()
-                if (remainingNanos > 0L) {
-                    delay((remainingNanos / 1_000_000L).coerceAtLeast(1L))
+                val remaining = deadline - System.nanoTime()
+                if (remaining > 0L) {
+                    delay((remaining / 1_000_000L).coerceAtLeast(1L))
                 }
 
                 val now = System.nanoTime()
-                val overdueNanos = (now - nextDeadline).coerceAtLeast(0L)
-                val steps = 1L + overdueNanos / frameDurationNanos
-
-                when (mode) {
-                    AnimationPlaybackMode.LOOP -> {
-                        currentFrame = (
-                            firstFrame.toLong() +
-                                (currentFrame - firstFrame + steps) % rangeSize
-                            ).toInt()
-                    }
-
-                    AnimationPlaybackMode.ONCE -> {
-                        val target = currentFrame.toLong() + steps
-                        if (target >= lastFrame) {
-                            currentFrame = lastFrame
-                            onFrame(currentFrame)
-                            onFinished()
-                            break
+                var changed = false
+                var guard = 0
+                while (now >= deadline && isActive && guard < frameCount * 3 + 100) {
+                    when (mode) {
+                        AnimationPlaybackMode.LOOP -> {
+                            frame = if (frame >= last) first else frame + 1
                         }
-                        currentFrame = target.toInt()
-                    }
-
-                    AnimationPlaybackMode.PING_PONG -> {
-                        val span = (lastFrame - firstFrame).toLong()
-                        val cycle = span * 2L
-                        val position = if (direction > 0) {
-                            (currentFrame - firstFrame).toLong()
-                        } else {
-                            cycle - (currentFrame - firstFrame).toLong()
+                        AnimationPlaybackMode.ONCE -> {
+                            if (frame >= last) {
+                                onFrame(last)
+                                onFinished()
+                                return@launch
+                            }
+                            frame++
                         }
-                        val nextPosition = (position + steps) % cycle
-                        if (nextPosition <= span) {
-                            currentFrame = firstFrame + nextPosition.toInt()
-                            direction = if (nextPosition == span) -1 else 1
-                        } else {
-                            currentFrame = lastFrame - (nextPosition - span).toInt()
-                            direction = -1
+                        AnimationPlaybackMode.PING_PONG -> {
+                            if (direction > 0 && frame >= last) {
+                                direction = -1
+                                frame = (last - 1).coerceAtLeast(first)
+                            } else if (direction < 0 && frame <= first) {
+                                direction = 1
+                                frame = (first + 1).coerceAtMost(last)
+                            } else {
+                                frame += direction
+                            }
                         }
                     }
+                    deadline += durationFor(frame)
+                    changed = true
+                    guard++
                 }
 
-                onFrame(currentFrame)
-                nextDeadline += steps * frameDurationNanos
+                if (changed) onFrame(frame)
             }
         }
     }
