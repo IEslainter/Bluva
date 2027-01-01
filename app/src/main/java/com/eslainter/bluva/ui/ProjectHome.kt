@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import com.eslainter.bluva.data.AnimationProject
 
 @Composable
@@ -36,6 +38,8 @@ fun ProjectHome(
     var selectedSection by remember { mutableStateOf("Inicio") }
     var selectedAspect by remember { mutableStateOf("16:9") }
     var selectedFps by remember { mutableFloatStateOf(12f) }
+    var customWidth by remember { mutableStateOf("1920") }
+    var customHeight by remember { mutableStateOf("1080") }
     var customHex by remember { mutableStateOf("#83BDF2") }
     var deleteTarget by remember { mutableStateOf<AnimationProject?>(null) }
 
@@ -79,7 +83,7 @@ fun ProjectHome(
                     Spacer(Modifier.height(3.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                Text("0.0.10", color = textMain, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("0.1.0", color = textMain, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("2D workspace", color = Color.Gray, fontSize = 8.sp)
             }
 
@@ -283,21 +287,62 @@ fun ProjectHome(
                                 row.forEach { preset ->
                                     FilterChip(
                                         selected = selectedAspect == preset.first,
-                                        onClick = { selectedAspect = preset.first },
+                                        onClick = {
+                                            selectedAspect = preset.first
+                                            customWidth = preset.second.toString()
+                                            customHeight = preset.third.toString()
+                                        },
                                         label = { Text(preset.first, fontSize = 11.sp) }
                                     )
                                 }
                             }
                         }
+                        FilterChip(
+                            selected = selectedAspect == "Personalizado",
+                            onClick = { selectedAspect = "Personalizado" },
+                            label = { Text("Personalizado", fontSize = 11.sp) }
+                        )
+                    }
+                    if (selectedAspect == "Personalizado") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = customWidth,
+                                onValueChange = { customWidth = it.filter { ch -> ch.isDigit() }.take(4) },
+                                modifier = Modifier.weight(1f),
+                                label = { Text("Ancho (px)") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                            OutlinedTextField(
+                                value = customHeight,
+                                onValueChange = { customHeight = it.filter { ch -> ch.isDigit() }.take(4) },
+                                modifier = Modifier.weight(1f),
+                                label = { Text("Alto (px)") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                        }
+                        val widthValue = customWidth.toIntOrNull()
+                        val heightValue = customHeight.toIntOrNull()
+                        val validDimensions = widthValue != null && widthValue in 256..4096 &&
+                            heightValue != null && heightValue in 256..4096
+                        Text(
+                            if (validDimensions) "Resolución: ${widthValue} × ${heightValue} px"
+                            else "Cada dimensión debe estar entre 256 y 4096 px.",
+                            color = if (validDimensions) Color.Gray else Color(0xFFFF9292),
+                            fontSize = 10.sp
+                        )
                     }
                     Text("Podrás configurar la cuadrícula y el onion skin dentro del editor.", color = Color.Gray, fontSize = 10.sp)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (name.isNotBlank()) {
-                        val aspect = aspects.first { it.first == selectedAspect }
-                        onCreate(name.trim(), selectedFps.toInt().coerceIn(1, 60), aspect.second, aspect.third)
+                    val widthValue = if (selectedAspect == "Personalizado") customWidth.toIntOrNull() else aspects.firstOrNull { it.first == selectedAspect }?.second
+                    val heightValue = if (selectedAspect == "Personalizado") customHeight.toIntOrNull() else aspects.firstOrNull { it.first == selectedAspect }?.third
+                    if (name.isNotBlank() && widthValue != null && widthValue in 256..4096 &&
+                        heightValue != null && heightValue in 256..4096) {
+                        onCreate(name.trim(), selectedFps.toInt().coerceIn(1, 60), widthValue, heightValue)
                         name = ""
                         showCreate = false
                     }
