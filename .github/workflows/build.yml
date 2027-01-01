@@ -1,5 +1,5 @@
 
-name: Bluva Android Builder
+name: Bluva - Build and Diagnostics
 
 on:
   push:
@@ -8,35 +8,64 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   build:
-    name: Compile Bluva
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download project
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configure Java 17
+      - name: Setup Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Configure Gradle
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
 
-      - name: Inspect project
+      - name: Collect project information
         run: |
-          echo "========== PROJECT STRUCTURE =========="
-          find . -maxdepth 7 -type f | sort
-          echo "======================================="
+          mkdir -p diagnostics
+          {
+            echo "BLUVA PROJECT DIAGNOSTICS"
+            echo "Date: $(date -u)"
+            echo ""
+            echo "===== JAVA ====="
+            java -version 2>&1
+            echo ""
+            echo "===== GRADLE ====="
+            gradle --version
+            echo ""
+            echo "===== PROJECT FILES ====="
+            find . -maxdepth 9 -type f \
+              ! -path './.git/*' \
+              ! -path './.gradle/*' | sort
+            echo ""
+            echo "===== SETTINGS.GRADLE.KTS ====="
+            cat settings.gradle.kts 2>&1 || true
+            echo ""
+            echo "===== ROOT BUILD.GRADLE.KTS ====="
+            cat build.gradle.kts 2>&1 || true
+            echo ""
+            echo "===== GRADLE.PROPERTIES ====="
+            cat gradle.properties 2>&1 || true
+            echo ""
+            echo "===== APP BUILD.GRADLE.KTS ====="
+            cat app/build.gradle.kts 2>&1 || true
+            echo ""
+            echo "===== ANDROID MANIFEST ====="
+            cat app/src/main/AndroidManifest.xml 2>&1 || true
+            echo ""
+            echo "===== MAIN ACTIVITY ====="
+            cat app/src/main/java/com/eslainter/bluva/MainActivity.kt 2>&1 || true
+          } > diagnostics/BLUVA-DIAGNOSTICO.txt
 
-      - name: Build APK
+      - name: Build Bluva
         id: build
         continue-on-error: true
         shell: bash
@@ -46,81 +75,66 @@ jobs:
             --stacktrace \
             --info \
             --warning-mode all \
-            --console=plain 2>&1 | tee build-log.txt
+            --console=plain 2>&1 | tee diagnostics/build-log.txt
+
+      - name: Add build result to report
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "===== BUILD RESULT ====="
+            echo "Outcome: ${{ steps.build.outcome }}"
+            echo ""
+            echo "===== IMPORTANT ERRORS ====="
+            grep -i -E -C 5 \
+              "FAILURE:|What went wrong:|Caused by:|was not found|Could not resolve|Compilation error|e:" \
+              diagnostics/build-log.txt || true
+          } >> diagnostics/BLUVA-DIAGNOSTICO.txt
 
       - name: Verify APK
         id: verify
         if: always() && steps.build.outcome == 'success'
-        shell: bash
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
 
           if [ -s "$APK" ]; then
-            echo "APK found!"
-            ls -lh "$APK"
             echo "valid=true" >> "$GITHUB_OUTPUT"
+            echo "APK successfully generated."
           else
-            echo "ERROR: APK was not generated."
             echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "APK missing or empty."
             exit 1
           fi
 
-      - name: Upload Bluva APK
+      - name: Upload APK
         if: steps.verify.outputs.valid == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Bluva-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
           retention-days: 14
 
-      - name: Upload diagnostic logs
+      - name: Final diagnostic report
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "===== APK STATUS ====="
+            echo "APK: ${{ steps.verify.outputs.valid }}"
+            echo ""
+            echo "===== END OF REPORT ====="
+          } >> diagnostics/BLUVA-DIAGNOSTICO.txt
+
+      - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Bluva-Build-Logs
-          path: build-log.txt
-          if-no-files-found: ignore
+          name: BLUVA-DIAGNOSTICO
+          path: diagnostics/
           retention-days: 14
 
-      - name: Show build errors
+      - name: Final status
         if: always()
-        shell: bash
-        run: |
-          echo "========== BLUVA BUILD REPORT =========="
-
-          if [ -f build-log.txt ]; then
-            grep -i -E -C 4 \
-              "FAILURE:|What went wrong:|Caused by:|was not found|Could not resolve|Compilation error|e:" \
-              build-log.txt || echo "No matching errors found."
-          fi
-
-          echo "========================================"
-
-      - name: Publish result
-        if: always()
-        shell: bash
-        env:
-          BUILD_RESULT: ${{ steps.build.outcome }}
-          APK_RESULT: ${{ steps.verify.outputs.valid }}
-        run: |
-          {
-            echo "## Bluva Android Builder"
-            echo ""
-            if [ "$BUILD_RESULT" = "success" ] && [ "$APK_RESULT" = "true" ]; then
-              echo "### APK generated successfully"
-              echo ""
-              echo "Your Bluva APK is available in the Artifacts section below."
-            else
-              echo "### Build failed"
-              echo ""
-              echo "Check the Build APK and diagnostic logs."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Finish with correct status
-        if: always()
-        shell: bash
         env:
           BUILD_RESULT: ${{ steps.build.outcome }}
           APK_RESULT: ${{ steps.verify.outputs.valid }}
