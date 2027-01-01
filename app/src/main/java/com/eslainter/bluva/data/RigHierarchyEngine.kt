@@ -20,15 +20,8 @@ object RigHierarchyEngine {
             val parent = parentId?.takeIf { it in parts && it !in visiting }?.let(::resolve)
             visiting.remove(id)
 
-            val joint = rig.joints.firstOrNull {
-                it.enabled && it.partAId == parentId && it.partBId == id
-            }
-            val local = if (joint == null) part.transform else part.transform.copy(
-                rotation = part.transform.rotation.coerceIn(
-                    minOf(joint.minRotation, joint.maxRotation),
-                    maxOf(joint.minRotation, joint.maxRotation)
-                )
-            )
+            val constrainedRotation = RigJointEngine.constrainLocalRotation(rig, id, part.transform.rotation)
+            val local = part.transform.copy(rotation = constrainedRotation)
             if (parent == null) return withPivotOrigin(local, part.pivot)
 
             val childOriginInParent = pivotAdjustedOrigin(local, part.pivot)
