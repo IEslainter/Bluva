@@ -134,6 +134,8 @@ fun PropertiesPanel(
     onColor: (Int) -> Unit,
     brushSize: Float,
     onBrushSize: (Float) -> Unit,
+    stabilizer: Int,
+    onStabilizer: (Int) -> Unit,
     onion: Boolean,
     onOnion: (Boolean) -> Unit,
     onionPrevious: Int,
@@ -169,6 +171,8 @@ fun PropertiesPanel(
         ColorPalette(color, onColor)
         Text("Pincel  ${brushSize.toInt()} px", color = textMain, fontSize = 10.sp)
         Slider(value = brushSize, onValueChange = onBrushSize, valueRange = 0.5f..60f)
+        Text("Estabilizador  $stabilizer%", color = textMain, fontSize = 10.sp)
+        Slider(value = stabilizer.toFloat(), onValueChange = { onStabilizer(it.toInt()) }, valueRange = 0f..100f, steps = 99)
         Divider(color = panel2)
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Onion skin", color = textMain, fontSize = 10.sp)
