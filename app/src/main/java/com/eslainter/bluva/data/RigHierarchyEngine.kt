@@ -70,6 +70,13 @@ object RigHierarchyEngine {
         return RigVector(localX, localY)
     }
 
+    /** Converts a desired world rotation to the part's local rotation. */
+    fun localRotationForWorld(rig: RigCharacter, partId: String, worldRotation: Float): Float {
+        val parentId = rig.parts.firstOrNull { it.id == partId }?.parentId ?: return worldRotation
+        if (rig.parts.none { it.id == parentId }) return worldRotation
+        return worldRotation - worldTransform(rig, parentId).rotation
+    }
+
     fun canParent(rig: RigCharacter, childId: String, parentId: String?): Boolean {
         if (childId == parentId) return false
         if (parentId == null) return true
