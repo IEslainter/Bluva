@@ -1,9 +1,6 @@
 package com.eslainter.bluva.data
 
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * Evaluates rig keyframes without mutating the stored character.
@@ -72,16 +69,26 @@ object RigAnimationEngine {
         }
     }
 
-    fun applyPose(rig: RigCharacter, pose: RigPose): RigCharacter =
-        rig.copy(parts = rig.parts.map { part ->
-            val transform = pose.transforms[part.id]
-            val variantId = pose.variants[part.id]
-            if (transform == null && variantId == null) part
-            else part.copy(
-                transform = transform ?: part.transform,
-                keyframes = if (variantId == null) part.keyframes else part.keyframes
+    fun applyPose(rig: RigCharacter, pose: RigPose, frame: Int = 0): RigCharacter {
+        val safeFrame = frame.coerceAtLeast(0)
+        return rig.copy(parts = rig.parts.map { part ->
+            val transform = pose.transforms[part.id] ?: part.transform
+            val requestedVariant = pose.variants[part.id]
+            val variantId = requestedVariant?.takeIf { id -> part.variants.any { it.id == id } }
+            val existingKey = part.keyframes.firstOrNull { it.frame == safeFrame }
+            val key = RigPartKeyframe(
+                frame = safeFrame,
+                transform = transform,
+                depth = existingKey?.depth ?: part.depth,
+                visible = existingKey?.visible ?: part.visible,
+                variantId = variantId ?: existingKey?.variantId
+            )
+            part.copy(
+                transform = transform,
+                keyframes = (part.keyframes.filterNot { it.frame == safeFrame } + key).sortedBy { it.frame }
             )
         })
+    }
 
     private fun RigPartKeyframe.toEvaluated(partId: String) = RigEvaluatedPart(
         partId = partId,
