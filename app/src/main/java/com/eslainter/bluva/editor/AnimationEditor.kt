@@ -33,8 +33,8 @@ fun AnimationEditor(
     var showFps by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showTimelineWindow by remember(project.id) { mutableStateOf(true) }
-    var showBrushWindow by remember(project.id) { mutableStateOf(true) }
-    var showLayersWindow by remember(project.id) { mutableStateOf(true) }
+    var showBrushWindow by remember(project.id) { mutableStateOf(false) }
+    var showLayersWindow by remember(project.id) { mutableStateOf(false) }
     val animationEngine = remember(project.id) { BluvaAnimationEngine() }
     val currentPoints = remember(project.id) { mutableStateListOf<DrawingPoint>() }
     val undoStack = remember(project.id) { mutableStateListOf<List<DrawingStroke>>() }
@@ -220,8 +220,6 @@ fun AnimationEditor(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val desktopLayout = maxWidth >= 720.dp
-
         if (desktopMode) {
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().padding(6.dp)) {
@@ -268,7 +266,7 @@ fun AnimationEditor(
                     }
                 }
                 if (showTimelineWindow) {
-                    WorkspaceWindow("Timeline", IntOffset(18, 430), 520.dp, 190.dp, { showTimelineWindow = false }) {
+                    WorkspaceWindow("Timeline", IntOffset(18, 280), 520.dp, 190.dp, { showTimelineWindow = false }) {
                         Timeline(
                             project, safeLayers, currentLayer.id, frameIndex,
                             { selectedFrame = it; playing = false },
@@ -278,7 +276,7 @@ fun AnimationEditor(
                     }
                 }
                 if (showBrushWindow) {
-                    WorkspaceWindow("Pincel y animación", IntOffset(560, 55), 250.dp, 520.dp, { showBrushWindow = false }) {
+                    WorkspaceWindow("Pincel y animación", IntOffset(560, 45), 250.dp, 520.dp, { showBrushWindow = false }) {
                         PropertiesPanel(
                             color = selectedColor,
                             onColor = { selectedColor = it; publishProject(liveProject.copy(selectedColor = it)) },
