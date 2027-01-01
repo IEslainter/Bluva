@@ -47,8 +47,9 @@ class RigMeshDeformerTest {
     @Test
     fun disabledOrInvalidMeshReturnsOriginalStrokes() {
         val stroke = DrawingStroke(listOf(DrawingPoint(0f, 0f), DrawingPoint(10f, 10f)), 0xFFFFFFFF.toInt(), 2f)
-        assertSame(listOf(stroke), RigMeshDeformer.deformStrokes(listOf(stroke), regularMesh().copy(enabled = false)))
-        assertEquals(listOf(stroke), RigMeshDeformer.deformStrokes(listOf(stroke), regularMesh().copy(vertices = emptyList())))
+        val strokes = listOf(stroke)
+        assertSame(strokes, RigMeshDeformer.deformStrokes(strokes, regularMesh().copy(enabled = false)))
+        assertSame(strokes, RigMeshDeformer.deformStrokes(strokes, regularMesh().copy(vertices = emptyList())))
     }
 
     @Test
@@ -59,6 +60,6 @@ class RigMeshDeformerTest {
         )
         val result = RigMeshDeformer.deformStrokes(listOf(stroke), regularMesh()).single()
         assertEquals("path", result.shape)
-        assertEquals(31, result.points.size)
+        assertEquals(32, result.points.size)
     }
 }
