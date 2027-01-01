@@ -270,11 +270,29 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                 }
                 OutlinedTextField(value = jointName, onValueChange = { jointName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre de articulación") }, singleLine = true)
                 val candidates = rig.parts.filter { it.id != selectedPartId }
-                Button(onClick = {
-                    val a = selectedPart
-                    val b = candidates.firstOrNull()
-                    if (a != null && b != null) onChange(rig.copy(joints = rig.joints + RigJoint(name = jointName, partAId = a.id, partBId = b.id)))
-                }, enabled = selectedPart != null && candidates.isNotEmpty()) { Text("Conectar con primera pieza disponible") }
+                Text("Jerarquía de piezas", color = accent, fontSize = 11.sp)
+                if (selectedPart != null) {
+                    Text("Padre actual: ${rig.parts.firstOrNull { it.id == selectedPart.parentId }?.name ?: "Ninguno"}", color = Color.Gray, fontSize = 9.sp)
+                    TextButton(
+                        onClick = { onChange(rig.copy(parts = rig.parts.map { if (it.id == selectedPart.id) it.copy(parentId = null) else it })) },
+                        enabled = selectedPart.parentId != null
+                    ) { Text("Quitar relación de padre") }
+                    candidates.forEach { candidate ->
+                        val valid = RigHierarchyEngine.canParent(rig, candidate.id, selectedPart.id)
+                        TextButton(
+                            onClick = {
+                                if (valid) onChange(rig.copy(
+                                    parts = rig.parts.map { if (it.id == candidate.id) it.copy(parentId = selectedPart.id) else it },
+                                    joints = rig.joints + RigJoint(name = jointName, partAId = selectedPart.id, partBId = candidate.id)
+                                ))
+                            },
+                            enabled = valid,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Conectar ${candidate.name} como hija de ${selectedPart.name}") }
+                    }
+                } else {
+                    Text("Selecciona una pieza para editar su jerarquía.", color = Color.Gray, fontSize = 10.sp)
+                }
                 rig.joints.forEach { joint ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("${joint.name}: ${rig.parts.firstOrNull { it.id == joint.partAId }?.name ?: "?"} ↔ ${rig.parts.firstOrNull { it.id == joint.partBId }?.name ?: "?"}", color = textMain, fontSize = 10.sp, modifier = Modifier.weight(1f))
