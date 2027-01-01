@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.eslainter.bluva.data.RigCharacter
 import com.eslainter.bluva.data.RigPart
 import com.eslainter.bluva.data.RigHierarchyEngine
+import com.eslainter.bluva.data.RigMeshDeformer
 import com.eslainter.bluva.data.RigVector
 import kotlin.math.cos
 import kotlin.math.sin
@@ -291,7 +292,7 @@ internal fun RigCanvas(
                     }
                     native.restoreToCount(checkpoint)
                 }
-                part.strokes.forEach { stroke ->
+                RigMeshDeformer.deformStrokes(part.strokes, part.mesh).forEach { stroke ->
                     if (stroke.points.isNotEmpty()) {
                         val transformed = Path().apply {
                             stroke.points.forEachIndexed { index, point ->
