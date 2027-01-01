@@ -266,7 +266,7 @@ fun AnimationEditor(
                     }
                 }
                 if (showTimelineWindow) {
-                    WorkspaceWindow("Timeline", IntOffset(18, 280), 520.dp, 190.dp, { showTimelineWindow = false }) {
+                    WorkspaceWindow("Timeline", IntOffset(18, 280), 520.dp, 320.dp, { showTimelineWindow = false }) {
                         Timeline(
                             project, safeLayers, currentLayer.id, frameIndex,
                             { selectedFrame = it; playing = false },
