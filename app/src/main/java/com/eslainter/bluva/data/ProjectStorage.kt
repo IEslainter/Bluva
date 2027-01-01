@@ -1,12 +1,5 @@
 package com.eslainter.bluva.data
 
-import com.eslainter.bluva.*
-
-import com.eslainter.bluva.data.AnimationFrame
-import com.eslainter.bluva.data.AnimationProject
-import com.eslainter.bluva.data.DrawingPoint
-import com.eslainter.bluva.data.DrawingStroke
-
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,42 +9,101 @@ object ProjectStorage {
     private fun folder(context: Context) =
         File(context.filesDir, "bluva_projects").apply { mkdirs() }
 
+    private fun strokeToJson(stroke: DrawingStroke) = JSONObject().apply {
+        put("color", stroke.color)
+        put("width", stroke.width)
+        put("isEraser", stroke.isEraser)
+        put("normalized", stroke.normalized)
+        put("shape", stroke.shape)
+        put("points", JSONArray().apply {
+            stroke.points.forEach { point ->
+                put(JSONObject().apply {
+                    put("x", point.x)
+                    put("y", point.y)
+                })
+            }
+        })
+    }
+
+    private fun strokesToJson(strokes: List<DrawingStroke>) =
+        JSONArray().apply { strokes.forEach { put(strokeToJson(it)) } }
+
+    private fun jsonToStrokes(array: JSONArray?): List<DrawingStroke> {
+        if (array == null) return emptyList()
+        val result = mutableListOf<DrawingStroke>()
+        for (i in 0 until array.length()) {
+            val stroke = array.optJSONObject(i) ?: continue
+            val pointArray = stroke.optJSONArray("points") ?: JSONArray()
+            val points = mutableListOf<DrawingPoint>()
+            for (j in 0 until pointArray.length()) {
+                val point = pointArray.optJSONObject(j) ?: continue
+                points.add(DrawingPoint(point.optDouble("x").toFloat(), point.optDouble("y").toFloat()))
+            }
+            result.add(
+                DrawingStroke(
+                    points = points,
+                    color = stroke.optInt("color", 0xFF2585D1.toInt()),
+                    width = stroke.optDouble("width", 5.0).toFloat().coerceIn(0.25f, 160f),
+                    isEraser = stroke.optBoolean("isEraser", false),
+                    normalized = stroke.optBoolean("normalized", false),
+                    shape = stroke.optString("shape", "path").takeIf {
+                        it in setOf("path", "line", "rectangle", "ellipse")
+                    } ?: "path"
+                )
+            )
+        }
+        return result
+    }
+
     fun save(context: Context, project: AnimationProject) {
         val json = JSONObject().apply {
+            put("schemaVersion", 2)
             put("id", project.id)
             put("name", project.name)
             put("fps", project.fps.coerceIn(1, 60))
-            put("brushSize", project.brushSize.coerceIn(1f, 35f))
+            put("brushSize", project.brushSize.coerceIn(0.5f, 160f))
             put("selectedColor", project.selectedColor)
             put("selectedTool", project.selectedTool)
             put("onionSkin", project.onionSkin)
+            put("onionPrevious", project.onionPrevious.coerceIn(0, 4))
+            put("onionNext", project.onionNext.coerceIn(0, 4))
+            put("onionOpacity", project.onionOpacity.coerceIn(0.05f, 0.8f))
+            put("cameraZoom", project.cameraZoom.coerceIn(0.25f, 4f))
+            put("cameraOffsetX", project.cameraOffsetX.coerceIn(-2000f, 2000f))
+            put("cameraOffsetY", project.cameraOffsetY.coerceIn(-2000f, 2000f))
+            put("playbackMode", project.playbackMode)
+            put("canvasWidth", project.canvasWidth.coerceIn(256, 4096))
+            put("canvasHeight", project.canvasHeight.coerceIn(256, 4096))
+            put("showGrid", project.showGrid)
             put("updatedAt", project.updatedAt)
             put("frames", JSONArray().apply {
                 project.frames.forEach { frame ->
                     put(JSONObject().apply {
-                        put("strokes", JSONArray().apply {
-                            frame.strokes.forEach { stroke ->
-                                put(JSONObject().apply {
-                                    put("color", stroke.color)
-                                    put("width", stroke.width)
-                                    put("isEraser", stroke.isEraser)
-                                    put("points", JSONArray().apply {
-                                        stroke.points.forEach { point ->
-                                            put(JSONObject().apply {
-                                                put("x", point.x)
-                                                put("y", point.y)
-                                            })
-                                        }
-                                    })
-                                })
-                            }
+                        put("strokes", strokesToJson(frame.strokes))
+                        put("exposure", frame.exposure.coerceIn(1, 24))
+                    })
+                }
+            })
+            put("layers", JSONArray().apply {
+                project.layers.forEach { layer ->
+                    put(JSONObject().apply {
+                        put("id", layer.id)
+                        put("name", layer.name)
+                        put("visible", layer.visible)
+                        put("locked", layer.locked)
+                        put("opacity", layer.opacity.coerceIn(0f, 1f))
+                        put("depth", layer.depth.coerceIn(0f, 100f))
+                        put("cels", JSONArray().apply {
+                            layer.strokesByFrame.forEach { put(strokesToJson(it)) }
                         })
                     })
                 }
             })
         }
-        val destination = File(folder(context), "${project.id}.json")
-        val temporary = File(folder(context), "${project.id}.tmp")
+
+        val directory = folder(context)
+        val destination = File(directory, "${project.id}.json")
+        val temporary = File(directory, "${project.id}.tmp")
         temporary.writeText(json.toString())
         if (!temporary.renameTo(destination)) {
             destination.writeText(temporary.readText())
@@ -67,51 +119,75 @@ object ProjectStorage {
                     val json = JSONObject(file.readText())
                     val framesJson = json.optJSONArray("frames") ?: JSONArray()
                     val frames = mutableListOf<AnimationFrame>()
-
                     for (i in 0 until framesJson.length()) {
-                        val strokesJson = framesJson.getJSONObject(i)
-                            .optJSONArray("strokes") ?: JSONArray()
-                        val strokes = mutableListOf<DrawingStroke>()
+                        val frame = framesJson.optJSONObject(i) ?: JSONObject()
+                        frames.add(
+                            AnimationFrame(
+                                strokes = jsonToStrokes(frame.optJSONArray("strokes")),
+                                exposure = frame.optInt("exposure", 1).coerceIn(1, 24)
+                            )
+                        )
+                    }
+                    if (frames.isEmpty()) frames.add(AnimationFrame())
 
-                        for (j in 0 until strokesJson.length()) {
-                            val strokeJson = strokesJson.getJSONObject(j)
-                            val pointsJson = strokeJson.optJSONArray("points")
-                                ?: JSONArray()
-                            val points = mutableListOf<DrawingPoint>()
-
-                            for (k in 0 until pointsJson.length()) {
-                                val p = pointsJson.getJSONObject(k)
-                                points.add(
-                                    DrawingPoint(
-                                        p.optDouble("x").toFloat(),
-                                        p.optDouble("y").toFloat()
-                                    )
-                                )
+                    val layersJson = json.optJSONArray("layers")
+                    val layers = mutableListOf<AnimationLayer>()
+                    if (layersJson != null) {
+                        for (i in 0 until layersJson.length()) {
+                            val layer = layersJson.optJSONObject(i) ?: continue
+                            val cels = layer.optJSONArray("cels") ?: JSONArray()
+                            val drawings = mutableListOf<List<DrawingStroke>>()
+                            for (j in 0 until cels.length()) {
+                                drawings.add(jsonToStrokes(cels.optJSONArray(j)))
                             }
-
-                            strokes.add(
-                                DrawingStroke(
-                                    points,
-                                    strokeJson.optInt("color", 0xFF2585D1.toInt()),
-                                    strokeJson.optDouble("width", 5.0).toFloat(),
-                                    strokeJson.optBoolean("isEraser", false)
+                            while (drawings.size < frames.size) drawings.add(emptyList())
+                            layers.add(
+                                AnimationLayer(
+                                    id = layer.optString("id").ifBlank { "layer_${i}" },
+                                    name = layer.optString("name", "Capa ${i + 1}"),
+                                    visible = layer.optBoolean("visible", true),
+                                    locked = layer.optBoolean("locked", false),
+                                    opacity = layer.optDouble("opacity", 1.0).toFloat().coerceIn(0f, 1f),
+                                    depth = layer.optDouble("depth", 0.0).toFloat().coerceIn(0f, 100f),
+                                    strokesByFrame = drawings
                                 )
                             )
                         }
-                        frames.add(AnimationFrame(strokes))
+                    }
+
+                    // Migrate projects from the old single-drawing-per-frame format.
+                    if (layers.isEmpty()) {
+                        layers.add(
+                            AnimationLayer(
+                                id = "layer_legacy",
+                                name = "Dibujo",
+                                strokesByFrame = frames.map { it.strokes }
+                            )
+                        )
                     }
 
                     AnimationProject(
-                        id = json.getString("id"),
+                        id = json.optString("id", file.nameWithoutExtension),
                         name = json.optString("name", "Proyecto"),
                         fps = json.optInt("fps", 12).coerceIn(1, 60),
-                        frames = frames.ifEmpty { listOf(AnimationFrame()) },
-                        brushSize = json.optDouble("brushSize", 5.0).toFloat().coerceIn(1f, 35f),
+                        frames = frames,
+                        brushSize = json.optDouble("brushSize", 5.0).toFloat().coerceIn(0.5f, 160f),
                         selectedColor = json.optInt("selectedColor", 0xFF2585D1.toInt()),
-                        selectedTool = json.optString("selectedTool", "Lápiz")
-                            .takeIf { it in listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea") } ?: "Lápiz",
+                        selectedTool = json.optString("selectedTool", "Lápiz"),
                         onionSkin = json.optBoolean("onionSkin", true),
-                        updatedAt = json.optLong("updatedAt")
+                        layers = layers,
+                        onionPrevious = json.optInt("onionPrevious", 1).coerceIn(0, 4),
+                        onionNext = json.optInt("onionNext", 1).coerceIn(0, 4),
+                        onionOpacity = json.optDouble("onionOpacity", 0.28).toFloat().coerceIn(0.05f, 0.8f),
+                        cameraZoom = json.optDouble("cameraZoom", 1.0).toFloat().coerceIn(0.25f, 4f),
+                        cameraOffsetX = json.optDouble("cameraOffsetX", 0.0).toFloat().coerceIn(-2000f, 2000f),
+                        cameraOffsetY = json.optDouble("cameraOffsetY", 0.0).toFloat().coerceIn(-2000f, 2000f),
+                        playbackMode = json.optString("playbackMode", "LOOP")
+                            .takeIf { it in setOf("LOOP", "ONCE", "PING_PONG") } ?: "LOOP",
+                        canvasWidth = json.optInt("canvasWidth", 1920).coerceIn(256, 4096),
+                        canvasHeight = json.optInt("canvasHeight", 1080).coerceIn(256, 4096),
+                        showGrid = json.optBoolean("showGrid", false),
+                        updatedAt = json.optLong("updatedAt", System.currentTimeMillis())
                     )
                 } catch (_: Exception) {
                     null
