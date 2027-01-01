@@ -91,6 +91,20 @@ object ProjectStorage {
             put("audioName", project.audioName)
             put("audioOffsetMs", project.audioOffsetMs.coerceIn(-600000, 600000))
             put("audioVolume", project.audioVolume.coerceIn(0f, 1f))
+            put("audioClips", JSONArray().apply {
+                project.audioClips.forEach { clip ->
+                    put(JSONObject().apply {
+                        put("id", clip.id)
+                        put("name", clip.name)
+                        put("uri", clip.uri)
+                        put("timelineStartMs", clip.timelineStartMs.coerceAtLeast(0L))
+                        put("sourceStartMs", clip.sourceStartMs.coerceAtLeast(0L))
+                        put("sourceEndMs", clip.sourceEndMs.coerceAtLeast(clip.sourceStartMs + 1L))
+                        put("volume", clip.volume.coerceIn(0f, 1f))
+                        put("muted", clip.muted)
+                    })
+                }
+            })
             put("brushPreset", project.brushPreset)
             put("lipSyncCues", JSONObject().apply {
                 project.lipSyncCues.forEach { (frame, cue) ->
@@ -243,6 +257,24 @@ object ProjectStorage {
                         audioName = json.optString("audioName", ""),
                         audioOffsetMs = json.optInt("audioOffsetMs", 0).coerceIn(-600000, 600000),
                         audioVolume = json.optDouble("audioVolume", 1.0).toFloat().coerceIn(0f, 1f),
+                        audioClips = json.optJSONArray("audioClips")?.let { clips ->
+                            buildList {
+                                for (i in 0 until clips.length()) {
+                                    val item = clips.optJSONObject(i) ?: continue
+                                    val start = item.optLong("sourceStartMs", 0L).coerceAtLeast(0L)
+                                    add(AudioClip(
+                                        id = item.optString("id").ifBlank { "audio_$i" },
+                                        name = item.optString("name", "Audio"),
+                                        uri = item.optString("uri"),
+                                        timelineStartMs = item.optLong("timelineStartMs", 0L).coerceAtLeast(0L),
+                                        sourceStartMs = start,
+                                        sourceEndMs = item.optLong("sourceEndMs", start + 1L).coerceAtLeast(start + 1L),
+                                        volume = item.optDouble("volume", 1.0).toFloat().coerceIn(0f, 1f),
+                                        muted = item.optBoolean("muted", false)
+                                    ).takeIf { it.uri.isNotBlank() })
+                                }
+                            }
+                        } ?: emptyList(),
                         brushPreset = json.optString("brushPreset", "Lápiz").takeIf {
                             it in setOf("Lápiz", "Suave", "Texturizado", "Tinta")
                         } ?: "Lápiz",
