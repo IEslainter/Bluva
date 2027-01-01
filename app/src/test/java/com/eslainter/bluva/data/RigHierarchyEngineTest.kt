@@ -20,6 +20,26 @@ class RigHierarchyEngineTest {
     }
 
     @Test
+    fun convertsWorldPositionBackToChildLocalPosition() {
+        val parent = RigPart(id = "body", transform = RigTransform(
+            position = RigVector(10f, 20f), rotation = 90f, scaleX = 2f, scaleY = 2f
+        ))
+        val child = RigPart(id = "arm", parentId = "body", transform = RigTransform(position = RigVector(5f, 0f)))
+        val rig = RigCharacter(parts = listOf(parent, child))
+        val local = RigHierarchyEngine.localPositionForWorld(rig, "arm", RigVector(10f, 40f))
+        assertEquals(10f, local.x, 0.01f)
+        assertEquals(0f, local.y, 0.01f)
+    }
+
+    @Test
+    fun rootPartWorldPositionIsAlreadyLocalPosition() {
+        val rig = RigCharacter(parts = listOf(RigPart(id = "root")))
+        val local = RigHierarchyEngine.localPositionForWorld(rig, "root", RigVector(12f, -4f))
+        assertEquals(12f, local.x, 0.001f)
+        assertEquals(-4f, local.y, 0.001f)
+    }
+
+    @Test
     fun rejectsSelfParentingAndCycles() {
         val root = RigPart(id = "root")
         val child = RigPart(id = "child", parentId = "root")
