@@ -57,7 +57,7 @@ fun BluvaApp() {
             scope.launch {
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
-                        ProjectStorage.exportProject(context, project, uri)
+                        saveMutex.withLock { ProjectStorage.exportProject(context, project, uri) }
                     }
                 }
                 result.onSuccess {
