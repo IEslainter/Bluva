@@ -444,8 +444,9 @@ fun AnimationEditor(
                     Slider(
                         value = project.playbackStartFrame.coerceIn(0, frames.lastIndex).toFloat(),
                         onValueChange = { publishProject(liveProject.copy(playbackStartFrame = it.toInt().coerceIn(0, frames.lastIndex))) },
-                        valueRange = 0f..frames.lastIndex.coerceAtLeast(0).toFloat(),
-                        steps = (frames.size - 2).coerceAtLeast(0)
+                        valueRange = 0f..frames.lastIndex.coerceAtLeast(1).toFloat(),
+                        steps = (frames.size - 2).coerceAtLeast(0),
+                        enabled = frames.size > 1
                     )
                     TextButton(onClick = { publishProject(liveProject.copy(playbackStartFrame = frameIndex)) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
                         Text("Usar fotograma seleccionado", fontSize = 10.sp)
