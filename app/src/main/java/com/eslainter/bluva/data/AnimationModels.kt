@@ -10,7 +10,8 @@ data class DrawingStroke(
     val width: Float,
     val isEraser: Boolean = false,
     val normalized: Boolean = false,
-    val shape: String = "path"
+    val shape: String = "path",
+    val brushPreset: String = "Lápiz"
 )
 
 data class AnimationFrame(
