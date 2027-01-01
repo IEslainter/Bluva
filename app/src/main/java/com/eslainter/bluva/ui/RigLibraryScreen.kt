@@ -409,7 +409,7 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                 OutlinedTextField(value = controllerName, onValueChange = { controllerName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre") }, singleLine = true)
                 Text("Tipo de control", color = accent, fontSize = 10.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    listOf("ROTATION", "MOVE_X", "MOVE_Y", "SCALE").forEach { behavior ->
+                    listOf("ROTATION", "ROTATION_OFFSET", "MOVE_X", "MOVE_X_OFFSET", "MOVE_Y", "MOVE_Y_OFFSET", "SCALE", "SCALE_MULTIPLY").forEach { behavior ->
                         TextButton(
                             onClick = { controllerBehavior = behavior },
                             contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)
@@ -417,9 +417,13 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                             Text(
                                 when (behavior) {
                                     "ROTATION" -> "Giro"
+                                    "ROTATION_OFFSET" -> "Giro +"
                                     "MOVE_X" -> "X"
+                                    "MOVE_X_OFFSET" -> "X +"
                                     "MOVE_Y" -> "Y"
-                                    else -> "Escala"
+                                    "MOVE_Y_OFFSET" -> "Y +"
+                                    "SCALE" -> "Escala"
+                                    else -> "Escala ×"
                                 },
                                 color = if (controllerBehavior == behavior) accent else Color.Gray,
                                 fontSize = 9.sp
@@ -433,7 +437,7 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                         name = controllerName,
                         affectedPartIds = ids,
                         behavior = controllerBehavior,
-                        parameters = mapOf("value" to if (controllerBehavior == "SCALE") 1f else 0f)
+                        parameters = mapOf("value" to if (controllerBehavior == "SCALE" || controllerBehavior == "SCALE_MULTIPLY") 1f else 0f)
                     )))
                 }, enabled = selectedPart != null) { Text("Crear controlador para pieza seleccionada") }
                 rig.controllers.forEach { controller ->
@@ -442,9 +446,9 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                             Text(controller.name, color = textMain, fontSize = 11.sp)
                             Text("Afecta a ${controller.affectedPartIds.size} piezas · ${controller.behavior}", color = Color.Gray, fontSize = 9.sp)
                             val value = controller.parameters["value"] ?: 0f
-                            val range = if (controller.behavior == "SCALE") 0.1f..3f else if (controller.behavior == "ROTATION") -180f..180f else -300f..300f
+                            val range = if (controller.behavior == "SCALE" || controller.behavior == "SCALE_MULTIPLY") 0.1f..3f else if (controller.behavior.startsWith("ROTATION")) -180f..180f else -300f..300f
                             Text(
-                                "${when (controller.behavior) { "ROTATION" -> "Rotación"; "MOVE_X" -> "Posición X"; "MOVE_Y" -> "Posición Y"; "SCALE" -> "Escala"; else -> "Valor" }}: ${"%.1f".format(value)}",
+                                "${when (controller.behavior) { "ROTATION" -> "Rotación"; "ROTATION_OFFSET" -> "Offset de giro"; "MOVE_X" -> "Posición X"; "MOVE_X_OFFSET" -> "Offset X"; "MOVE_Y" -> "Posición Y"; "MOVE_Y_OFFSET" -> "Offset Y"; "SCALE" -> "Escala"; "SCALE_MULTIPLY" -> "Multiplicador de escala"; else -> "Valor" }}: ${"%.1f".format(value)}",
                                 color = textMain,
                                 fontSize = 9.sp
                             )
