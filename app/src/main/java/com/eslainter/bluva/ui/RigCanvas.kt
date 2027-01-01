@@ -32,6 +32,7 @@ import com.eslainter.bluva.data.RigHierarchyEngine
 import com.eslainter.bluva.data.RigVector
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.atan2
 
 @androidx.compose.runtime.Composable
 internal fun RigCanvas(
@@ -39,9 +40,12 @@ internal fun RigCanvas(
     selectedPartId: String?,
     onSelectPart: (String) -> Unit,
     onMovePart: (String, RigVector) -> Unit,
+    onRotatePart: (String, Float) -> Unit,
     onMoveVertex: (String, String, RigVector) -> Unit
 ) {
     var selectedVertexId by remember(rig.id, selectedPartId) { mutableStateOf<String?>(null) }
+    var rotating by remember(rig.id, selectedPartId) { mutableStateOf(false) }
+    var rotationStartAngle by remember(rig.id, selectedPartId) { mutableStateOf(0f) }
     val importedImages = remember(rig.parts) {
         rig.parts.mapNotNull { part ->
             val encoded = part.imageDataBase64 ?: return@mapNotNull null
@@ -87,11 +91,39 @@ internal fun RigCanvas(
                         }
                     }
                 }
-                .pointerInput(selectedPartId, selectedVertexId) {
-                    detectDragGestures { change, dragAmount ->
+                .pointerInput(rig, selectedPartId, selectedVertexId) {
+                    detectDragGestures(
+                        onDragStart = { start ->
+                            val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.visible && !it.locked }
+                            if (selected != null) {
+                                val world = RigHierarchyEngine.worldTransform(rig, selected.id)
+                                val center = Offset(size.width / 2f + world.position.x, size.height / 2f + world.position.y)
+                                val handle = center + Offset(0f, -42f)
+                                rotating = (handle - start).getDistance() < 20f
+                                if (rotating) {
+                                    rotationStartAngle = Math.toDegrees(
+                                        atan2((start.y - center.y).toDouble(), (start.x - center.x).toDouble())
+                                    ).toFloat()
+                                }
+                            }
+                        },
+                        onDragEnd = { rotating = false },
+                        onDragCancel = { rotating = false }
+                    ) { change, dragAmount ->
                         change.consume()
                         val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.visible && !it.locked }
-                        if (selected != null && selectedVertexId != null && selected.mesh.enabled) {
+                        if (selected != null && rotating) {
+                            val world = RigHierarchyEngine.worldTransform(rig, selected.id)
+                            val center = Offset(size.width / 2f + world.position.x, size.height / 2f + world.position.y)
+                            val angle = Math.toDegrees(
+                                atan2((change.position.y - center.y).toDouble(), (change.position.x - center.x).toDouble())
+                            ).toFloat()
+                            var delta = angle - rotationStartAngle
+                            while (delta > 180f) delta -= 360f
+                            while (delta < -180f) delta += 360f
+                            onRotatePart(selected.id, world.rotation + delta)
+                            rotationStartAngle = angle
+                        } else if (selected != null && selectedVertexId != null && selected.mesh.enabled) {
                             val vertex = selected.mesh.vertices.firstOrNull { it.id == selectedVertexId }
                             if (vertex != null) {
                                 val radians = Math.toRadians(selected.transform.rotation.toDouble())
@@ -239,6 +271,12 @@ internal fun RigCanvas(
                     )
                     drawLine(Color(0xFF8C9AA5), origin - Offset(10f, 0f), origin + Offset(10f, 0f), 1.5f)
                     drawLine(Color(0xFF8C9AA5), origin - Offset(0f, 10f), origin + Offset(0f, 10f), 1.5f)
+                }
+                if (selected && rig.viewSettings.showControllers) {
+                    val handle = origin + Offset(0f, -42f)
+                    drawLine(Color(0xFFFFC66D), origin, handle, 2f)
+                    drawCircle(Color(0xFFFFC66D), 8f, handle)
+                    drawCircle(Color(0xFF101820), 3f, handle)
                 }
                 if (selected && rig.viewSettings.showPivots) {
                     val pivot = screenPoint(part, part.pivot.x, part.pivot.y)
