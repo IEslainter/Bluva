@@ -74,9 +74,29 @@ fun AnimationEditor(
                     uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
+            val audioName = uri.lastPathSegment?.substringAfterLast('/') ?: "Pista de audio"
+            val durationMs = runCatching {
+                android.media.MediaMetadataRetriever().let { retriever ->
+                    try {
+                        retriever.setDataSource(context, uri)
+                        retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                            ?.toLongOrNull()?.coerceAtLeast(1L) ?: 60_000L
+                    } finally {
+                        retriever.release()
+                    }
+                }
+            }.getOrDefault(60_000L)
+            val clip = AudioClip(
+                name = audioName,
+                uri = uri.toString(),
+                timelineStartMs = 0L,
+                sourceStartMs = 0L,
+                sourceEndMs = durationMs
+            )
             publishProject(liveProject.copy(
                 audioUri = uri.toString(),
-                audioName = uri.lastPathSegment?.substringAfterLast('/') ?: "Pista de audio"
+                audioName = audioName,
+                audioClips = AudioTimelineEngine.normalize(liveProject.audioClips + clip)
             ))
         }
     }
