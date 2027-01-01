@@ -40,6 +40,7 @@ fun DrawingCanvas(
     color: Int,
     brushSize: Float,
     stabilizer: Int,
+    brushPreset: String,
     cameraZoom: Float,
     cameraOffsetX: Float,
     cameraOffsetY: Float,
@@ -115,7 +116,8 @@ fun DrawingCanvas(
                                     width = width / minCanvasSide,
                                     isEraser = tool == "Borrador",
                                     normalized = true,
-                                    shape = strokeShape
+                                    shape = strokeShape,
+                                    brushPreset = brushPreset
                                 )
                             )
                         }
@@ -147,8 +149,18 @@ fun DrawingCanvas(
                 if (stroke.normalized) Offset(it.x * size.width, it.y * size.height)
                 else Offset(it.x, it.y)
             }
-            val width = if (stroke.normalized) stroke.width * size.minDimension else stroke.width
-            val paint = tint ?: Color(stroke.color).copy(alpha = Color(stroke.color).alpha * layerOpacity)
+            val width = (if (stroke.normalized) stroke.width * size.minDimension else stroke.width) * presetWidth
+            val presetAlpha = when (stroke.brushPreset) {
+                "Suave" -> 0.62f
+                "Texturizado" -> 0.82f
+                else -> 1f
+            }
+            val presetWidth = when (stroke.brushPreset) {
+                "Tinta" -> 1.22f
+                "Suave" -> 1.12f
+                else -> 1f
+            }
+            val paint = tint ?: Color(stroke.color).copy(alpha = Color(stroke.color).alpha * layerOpacity * presetAlpha)
             val start = points.first()
             val end = points.last()
             val blend = if (stroke.isEraser) BlendMode.Clear else BlendMode.SrcOver
@@ -248,7 +260,8 @@ fun DrawingCanvas(
                             width = brushSize / size.minDimension.coerceAtLeast(1f),
                             isEraser = tool == "Borrador",
                             normalized = true,
-                            shape = previewShape
+                            shape = previewShape,
+                            brushPreset = brushPreset
                         )
                     )
                 }
