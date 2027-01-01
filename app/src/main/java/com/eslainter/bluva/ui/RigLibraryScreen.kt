@@ -244,6 +244,11 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                             ) else part
                         }))
                     },
+                    onMovePivot = { partId, position ->
+                        onChange(rig.copy(parts = rig.parts.map { part ->
+                            if (part.id == partId) part.copy(pivot = position) else part
+                        }))
+                    },
                     onMoveVertex = { partId, vertexId, position ->
                         onChange(rig.copy(parts = rig.parts.map { part ->
                             if (part.id == partId) part.copy(
