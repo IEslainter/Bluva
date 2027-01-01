@@ -25,6 +25,8 @@ fun ProjectHome(
     onCreate: (String, Int, Int, Int) -> Unit,
     onOpen: (AnimationProject) -> Unit,
     onDelete: (AnimationProject) -> Unit,
+    onImport: () -> Unit,
+    onExport: (AnimationProject) -> Unit,
     desktopMode: Boolean,
     onDesktopMode: (Boolean) -> Unit,
     appearanceMode: String,
@@ -106,13 +108,18 @@ fun ProjectHome(
                         )
                         Text("Organiza tus escenas y continúa animando.", color = Color.Gray, fontSize = 9.sp)
                     }
-                    Button(
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = onImport, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp)) {
+                            Text("Importar", color = accent, fontSize = 9.sp)
+                        }
+                        Button(
                         onClick = { showCreate = true },
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = if (compact) 8.dp else 12.dp, vertical = 7.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accent)
                     ) {
                         Text("+ Nuevo", color = Color(0xFF101923), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
 
@@ -250,8 +257,13 @@ fun ProjectHome(
                                     Spacer(Modifier.height(7.dp))
                                     Text(project.name, color = Color(0xFFE8F0F8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     Text("${project.frames.size} frames · ${project.fps} FPS", color = Color.Gray, fontSize = 8.sp)
-                                    TextButton(onClick = { deleteTarget = project }, contentPadding = PaddingValues(0.dp)) {
-                                        Text("Eliminar", color = Color(0xFFFF9292), fontSize = 9.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        TextButton(onClick = { onExport(project) }, contentPadding = PaddingValues(0.dp)) {
+                                            Text("Exportar", color = accent, fontSize = 9.sp)
+                                        }
+                                        TextButton(onClick = { deleteTarget = project }, contentPadding = PaddingValues(0.dp)) {
+                                            Text("Eliminar", color = Color(0xFFFF9292), fontSize = 9.sp)
+                                        }
                                     }
                                 }
                             }
