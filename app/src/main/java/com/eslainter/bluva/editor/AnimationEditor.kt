@@ -395,16 +395,16 @@ fun AnimationEditor(
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Lienzo: ${project.canvasWidth} × ${project.canvasHeight}", fontSize = 12.sp)
                     Text("Zoom de cámara: ${(project.cameraZoom * 100).toInt()}%", fontSize = 11.sp)
-                    Slider(value = project.cameraZoom, onValueChange = { onChange(project.copy(cameraZoom = it)) }, valueRange = 0.5f..2.5f)
+                    Slider(value = project.cameraZoom, onValueChange = { publishProject(liveProject.copy(cameraZoom = it)) }, valueRange = 0.5f..2.5f)
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text("Cuadrícula", fontSize = 11.sp)
                         Spacer(Modifier.weight(1f))
-                        Switch(checked = project.showGrid, onCheckedChange = { onChange(project.copy(showGrid = it)) })
+                        Switch(checked = project.showGrid, onCheckedChange = { publishProject(liveProject.copy(showGrid = it)) })
                     }
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text("Onion skin", fontSize = 11.sp)
                         Spacer(Modifier.weight(1f))
-                        Switch(checked = project.onionSkin, onCheckedChange = { onChange(project.copy(onionSkin = it)) })
+                        Switch(checked = project.onionSkin, onCheckedChange = { publishProject(liveProject.copy(onionSkin = it)) })
                     }
                 }
             },
