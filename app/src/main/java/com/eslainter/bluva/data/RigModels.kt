@@ -30,5 +30,5 @@ data class RigCharacter(
     val category: String = "", val readOnly: Boolean = false, val version: Int = 1,
     val parts: List<RigPart> = emptyList(), val joints: List<RigJoint> = emptyList(),
     val controllers: List<RigController> = emptyList(), val poses: List<RigPose> = emptyList(),
-    val viewSettings: RigViewSettings = RigViewSettings(), val updatedAt: Long = System.currentTimeMillis()
+    val viewSettings: RigViewSettings = RigViewSettings(), val updatedAt: Long = System.currentTimeMillis(), val folderPath: String = ""
 )
