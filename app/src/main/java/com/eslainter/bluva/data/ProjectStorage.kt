@@ -1,11 +1,15 @@
 package com.eslainter.bluva.data
 
 import android.content.Context
+import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.io.IOException
+import java.util.UUID
 
 object ProjectStorage {
     private fun folder(context: Context) =
@@ -221,6 +225,64 @@ object ProjectStorage {
                     null
                 }
             } ?: emptyList()
+    }
+
+    fun exportProject(context: Context, project: AnimationProject, uri: Uri) {
+        save(context, project)
+        val source = File(folder(context), "${project.id}.json")
+        val root = JSONObject(source.readText(Charsets.UTF_8)).apply {
+            put("format", "BLUVA")
+            put("fileVersion", 1)
+        }
+        context.contentResolver.openOutputStream(uri, "w")?.use { output ->
+            output.write(root.toString().toByteArray(Charsets.UTF_8))
+            output.flush()
+        } ?: throw IOException("Could not open destination")
+    }
+
+    fun importProject(context: Context, uri: Uri): AnimationProject {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Could not open selected file")
+        val bytes = input.use { stream ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > 64 * 1024 * 1024) {
+                    throw IOException("Project file is larger than 64 MB")
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        val root = try {
+            JSONObject(String(bytes, Charsets.UTF_8))
+        } catch (_: Exception) {
+            throw IOException("Invalid Bluva project file")
+        }
+        if (root.optString("format") != "BLUVA" || root.optInt("fileVersion", -1) != 1) {
+            throw IOException("Unsupported Bluva file format")
+        }
+        if (root.optInt("schemaVersion", -1) != 2 ||
+            root.optJSONArray("frames") == null ||
+            root.optJSONArray("layers") == null
+        ) {
+            throw IOException("Incomplete or unsupported project data")
+        }
+
+        val newId = UUID.randomUUID().toString()
+        root.put("id", newId)
+        val destination = File(folder(context), "${newId}.json")
+        destination.writeText(root.toString(), Charsets.UTF_8)
+        val imported = loadAll(context).firstOrNull { it.id == newId }
+        if (imported == null) {
+            destination.delete()
+            throw IOException("Could not read imported project")
+        }
+        return imported
     }
 
     fun delete(context: Context, project: AnimationProject) {
