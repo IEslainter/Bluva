@@ -390,6 +390,21 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                         onChange(rig.copy(parts = rig.parts.map { if (it.id == selectedPart.id) it.copy(keyframes = (it.keyframes.filterNot { k -> k.frame == frame } + key).sortedBy { k -> k.frame }) else it }))
                     }
                 }, enabled = selectedPart != null) { Text("Crear clave para pieza seleccionada") }
+                Button(onClick = {
+                    val frame = frameText.toIntOrNull() ?: previewFrame.toInt()
+                    val updatedParts = rig.parts.map { part ->
+                        val key = RigPartKeyframe(
+                            frame = frame,
+                            transform = part.transform,
+                            depth = part.depth,
+                            visible = part.visible,
+                            variantId = null
+                        )
+                        part.copy(keyframes = (part.keyframes.filterNot { it.frame == frame } + key).sortedBy { it.frame })
+                    }
+                    onChange(rig.copy(parts = updatedParts))
+                    previewFrame = frame.toFloat()
+                }, enabled = rig.parts.isNotEmpty()) { Text("Crear claves para todas las piezas") }
                 OutlinedTextField(value = poseName, onValueChange = { poseName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre de pose") }, singleLine = true)
                 Button(onClick = {
                     val pose = RigPose(name = poseName, transforms = rig.parts.associate { it.id to it.transform }, variants = emptyMap())
@@ -399,8 +414,10 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(pose.name, color = textMain, modifier = Modifier.weight(1f), fontSize = 11.sp)
                         TextButton(onClick = {
-                            onChange(rig.copy(parts = rig.parts.map { part -> pose.transforms[part.id]?.let { part.copy(transform = it) } ?: part }))
-                        }) { Text("Aplicar") }
+                            val frame = frameText.toIntOrNull() ?: previewFrame.toInt()
+                            onChange(RigAnimationEngine.applyPose(rig, pose, frame))
+                            previewFrame = frame.toFloat()
+                        }) { Text("Aplicar en fotograma") }
                         TextButton(onClick = { onChange(rig.copy(poses = rig.poses.filterNot { it.id == pose.id })) }) { Text("Eliminar") }
                     }
                 }
