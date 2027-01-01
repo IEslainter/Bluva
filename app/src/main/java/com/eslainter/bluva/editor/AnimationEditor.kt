@@ -85,7 +85,7 @@ fun AnimationEditor(
         redoStack.clear()
     }
 
-    LaunchedEffect(playing, project.fps, project.frames.size, project.playbackMode) {
+    LaunchedEffect(playing, project.fps, project.frames.size, project.playbackMode, project.playbackStartFrame) {
         if (playing && project.frames.size > 1) {
             val mode = when (project.playbackMode) {
                 "ONCE" -> AnimationPlaybackMode.ONCE
@@ -95,7 +95,7 @@ fun AnimationEditor(
             animationEngine.play(
                 fps = project.fps,
                 frameCount = project.frames.size,
-                startFrame = frameIndex,
+                startFrame = project.playbackStartFrame.coerceIn(0, frames.lastIndex),
                 mode = mode,
                 frameExposures = frames.map { it.exposure },
                 onFrame = { selectedFrame = it },
@@ -223,7 +223,7 @@ fun AnimationEditor(
         if (desktopMode) {
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().padding(6.dp)) {
-                    EditorTopBar(project, onBack, { showFps = true }, { showSettings = true }, playing, frameIndex, frames.size, { playing = !playing }, { selectedFrame = (frameIndex - 1).coerceAtLeast(0); playing = false }, { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex); playing = false })
+                    EditorTopBar(project, onBack, { showFps = true }, { showSettings = true }, playing, frameIndex, frames.size, { if (!playing) { selectedFrame = project.playbackStartFrame.coerceIn(0, frames.lastIndex); playing = true } else playing = false }, { selectedFrame = (frameIndex - 1).coerceAtLeast(0); playing = false }, { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex); playing = false })
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -303,7 +303,7 @@ fun AnimationEditor(
                             fps = project.fps,
                             onFps = { showFps = true },
                             playing = playing,
-                            onPlay = { playing = !playing },
+                            onPlay = { if (!playing) { selectedFrame = project.playbackStartFrame.coerceIn(0, frames.lastIndex); playing = true } else playing = false },
                             onPrevious = { selectedFrame = (frameIndex - 1).coerceAtLeast(0) },
                             onNext = { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex) },
                             cameraZoom = project.cameraZoom,
@@ -322,7 +322,7 @@ fun AnimationEditor(
             }
         } else {
             Column(Modifier.fillMaxSize().padding(6.dp)) {
-                EditorTopBar(project, onBack, { showFps = true }, { showSettings = true }, playing, frameIndex, frames.size, { playing = !playing }, { selectedFrame = (frameIndex - 1).coerceAtLeast(0); playing = false }, { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex); playing = false })
+                EditorTopBar(project, onBack, { showFps = true }, { showSettings = true }, playing, frameIndex, frames.size, { if (!playing) { selectedFrame = project.playbackStartFrame.coerceIn(0, frames.lastIndex); playing = true } else playing = false }, { selectedFrame = (frameIndex - 1).coerceAtLeast(0); playing = false }, { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex); playing = false })
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -365,7 +365,7 @@ fun AnimationEditor(
                         Slider(value = project.stabilizer.toFloat(), onValueChange = { publishProject(liveProject.copy(stabilizer = it.toInt())) }, valueRange = 0f..100f, modifier = Modifier.weight(1f))
                         TextButton(onClick = { showSettings = true }, contentPadding = PaddingValues(2.dp)) { Text("Ajustes", fontSize = 10.sp) }
                         TextButton(onClick = { showFps = true }, contentPadding = PaddingValues(2.dp)) { Text("${project.fps} FPS", fontSize = 10.sp) }
-                        TextButton(onClick = { playing = !playing }, contentPadding = PaddingValues(2.dp)) { Text(if (playing) "Pausa" else "Play", fontSize = 10.sp) }
+                        TextButton(onClick = { if (!playing) { selectedFrame = project.playbackStartFrame.coerceIn(0, frames.lastIndex); playing = true } else playing = false }, contentPadding = PaddingValues(2.dp)) { Text(if (playing) "Pausa" else "Play", fontSize = 10.sp) }
                     }
                     ColorPalette(selectedColor) { selectedColor = it; publishProject(liveProject.copy(selectedColor = it)) }
                 }
@@ -423,6 +423,17 @@ fun AnimationEditor(
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Lienzo: ${project.canvasWidth} × ${project.canvasHeight}", fontSize = 12.sp)
                     Text("Zoom de cámara: ${(project.cameraZoom * 100).toInt()}%", fontSize = 11.sp)
+                    Text("Inicio de reproducción", fontSize = 11.sp, color = textMain)
+                    Text("Fotograma ${project.playbackStartFrame.coerceIn(0, frames.lastIndex) + 1} de ${frames.size}", fontSize = 10.sp, color = accent)
+                    Slider(
+                        value = project.playbackStartFrame.coerceIn(0, frames.lastIndex).toFloat(),
+                        onValueChange = { publishProject(liveProject.copy(playbackStartFrame = it.toInt().coerceIn(0, frames.lastIndex))) },
+                        valueRange = 0f..frames.lastIndex.coerceAtLeast(0).toFloat(),
+                        steps = (frames.size - 2).coerceAtLeast(0)
+                    )
+                    TextButton(onClick = { publishProject(liveProject.copy(playbackStartFrame = frameIndex)) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                        Text("Usar fotograma seleccionado", fontSize = 10.sp)
+                    }
                     Slider(value = project.cameraZoom, onValueChange = { publishProject(liveProject.copy(cameraZoom = it)) }, valueRange = 0.5f..2.5f)
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text("Cuadrícula", fontSize = 11.sp)
