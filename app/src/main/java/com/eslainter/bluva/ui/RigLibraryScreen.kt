@@ -117,6 +117,7 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
     var partName by remember(rig.id) { mutableStateOf("") }
     var frameText by remember(rig.id) { mutableStateOf("0") }
     var jointName by remember(rig.id) { mutableStateOf("Articulación") }
+    var selectedJointId by remember(rig.id) { mutableStateOf<String?>(null) }
     var controllerName by remember(rig.id) { mutableStateOf("Controlador") }
     var controllerBehavior by remember(rig.id) { mutableStateOf("ROTATION") }
     var poseName by remember(rig.id) { mutableStateOf("Pose nueva") }
@@ -311,9 +312,38 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                     Text("Selecciona una pieza para editar su jerarquía.", color = Color.Gray, fontSize = 10.sp)
                 }
                 rig.joints.forEach { joint ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("${joint.name}: ${rig.parts.firstOrNull { it.id == joint.partAId }?.name ?: "?"} ↔ ${rig.parts.firstOrNull { it.id == joint.partBId }?.name ?: "?"}", color = textMain, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { onChange(rig.copy(joints = rig.joints.filterNot { it.id == joint.id })) }) { Text("Quitar") }
+                    Column(Modifier.fillMaxWidth().clickable { selectedJointId = if (selectedJointId == joint.id) null else joint.id }.padding(vertical = 3.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("${joint.name}: ${rig.parts.firstOrNull { it.id == joint.partAId }?.name ?: "?"} ↔ ${rig.parts.firstOrNull { it.id == joint.partBId }?.name ?: "?"}", color = textMain, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { onChange(rig.copy(joints = rig.joints.filterNot { it.id == joint.id })); if (selectedJointId == joint.id) selectedJointId = null }) { Text("Quitar") }
+                        }
+                        if (selectedJointId == joint.id) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Activa", color = textMain, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                                Switch(
+                                    checked = joint.enabled,
+                                    onCheckedChange = { enabled ->
+                                        onChange(rig.copy(joints = rig.joints.map { if (it.id == joint.id) it.copy(enabled = enabled) else it }))
+                                    }
+                                )
+                            }
+                            Text("Rotación mínima: ${joint.minRotation.toInt()}°", color = Color.Gray, fontSize = 9.sp)
+                            Slider(
+                                value = joint.minRotation.coerceIn(-180f, 180f),
+                                onValueChange = { value ->
+                                    onChange(rig.copy(joints = rig.joints.map { if (it.id == joint.id) it.copy(minRotation = value.coerceAtMost(it.maxRotation)) else it }))
+                                },
+                                valueRange = -180f..180f
+                            )
+                            Text("Rotación máxima: ${joint.maxRotation.toInt()}°", color = Color.Gray, fontSize = 9.sp)
+                            Slider(
+                                value = joint.maxRotation.coerceIn(-180f, 180f),
+                                onValueChange = { value ->
+                                    onChange(rig.copy(joints = rig.joints.map { if (it.id == joint.id) it.copy(maxRotation = value.coerceAtLeast(it.minRotation)) else it }))
+                                },
+                                valueRange = -180f..180f
+                            )
+                        }
                     }
                 }
             }
