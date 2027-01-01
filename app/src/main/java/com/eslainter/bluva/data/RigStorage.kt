@@ -60,7 +60,7 @@ object RigStorage {
             put("keyframes", JSONArray().apply { p.keyframes.forEach { k -> put(JSONObject().put("frame", k.frame).put("transform", transform(k.transform)).put("depth", k.depth).put("visible", k.visible).put("variantId", k.variantId)) } })
             put("motionBlurAmount", p.motionBlurAmount); put("motionBlurDirection", p.motionBlurDirection); put("motionBlurSamples", p.motionBlurSamples); put("motionBlurDuration", p.motionBlurDuration)
         }) } })
-        put("joints", JSONArray().apply { r.joints.forEach { j -> put(JSONObject().put("id", j.id).put("name", j.name).put("partAId", j.partAId).put("partBId", j.partBId).put("type", j.type).put("minRotation", j.minRotation).put("maxRotation", j.maxRotation).put("enabled", j.enabled)) } })
+        put("joints", JSONArray().apply { r.joints.forEach { j -> put(JSONObject().put("id", j.id).put("name", j.name).put("partAId", j.partAId).put("partBId", j.partBId).put("type", j.type).put("minRotation", j.minRotation).put("maxRotation", j.maxRotation).put("restRotation", j.restRotation).put("enabled", j.enabled)) } })
         put("controllers", JSONArray().apply { r.controllers.forEach { c -> put(JSONObject().apply {
             put("id", c.id); put("name", c.name); put("affectedPartIds", JSONArray(c.affectedPartIds)); put("behavior", c.behavior); put("position", vector(c.position))
             put("parameters", JSONObject().apply { c.parameters.forEach { (k, v) -> put(k, v) } })
