@@ -1,5 +1,14 @@
 package com.eslainter.bluva.editor
 
+import android.media.MediaPlayer
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +44,11 @@ fun AnimationEditor(
     var showSettings by remember { mutableStateOf(false) }
     var showTimelineWindow by remember(project.id) { mutableStateOf(true) }
     var showBrushWindow by remember(project.id) { mutableStateOf(false) }
+    var showStudioFeatures by remember(project.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var audioPlayer by remember(project.id) { mutableStateOf<MediaPlayer?>(null) }
+    var audioPlaying by remember(project.id) { mutableStateOf(false) }
     val animationEngine = remember(project.id) { BluvaAnimationEngine() }
     val currentPoints = remember(project.id) { mutableStateListOf<DrawingPoint>() }
     val undoStack = remember(project.id) { mutableStateListOf<List<DrawingStroke>>() }
@@ -48,6 +62,58 @@ fun AnimationEditor(
     fun publishProject(updated: AnimationProject) {
         liveProject = updated
         onChange(updated)
+    }
+
+    val audioLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            publishProject(liveProject.copy(
+                audioUri = uri.toString(),
+                audioName = uri.lastPathSegment?.substringAfterLast('/') ?: "Pista de audio"
+            ))
+        }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            val snapshot = liveProject
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { AnimationExporter.exportPngSequence(context, snapshot, uri) }
+                }
+                result.onSuccess {
+                    Toast.makeText(context, "Secuencia PNG exportada", Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    Toast.makeText(context, it.message ?: "No se pudo exportar", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(project.audioUri, project.audioVolume) {
+        audioPlaying = false
+        audioPlayer?.release()
+        audioPlayer = null
+        if (project.audioUri.isNotBlank()) {
+            audioPlayer = runCatching {
+                MediaPlayer.create(context, Uri.parse(project.audioUri))?.apply {
+                    setVolume(project.audioVolume, project.audioVolume)
+                }
+            }.getOrNull()
+        }
+    }
+    DisposableEffect(project.id) {
+        onDispose {
+            audioPlayer?.release()
+            audioPlayer = null
+        }
     }
 
     val frames = liveProject.frames.ifEmpty { listOf(AnimationFrame()) }
@@ -237,6 +303,7 @@ fun AnimationEditor(
                         Divider(Modifier.width(1.dp).height(24.dp), color = panel2)
                         TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
                         TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
+                        TextButton(onClick = { showStudioFeatures = true }) { Text("Producción") }
                     }
                     DrawingCanvas(
                         modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp),
@@ -344,6 +411,7 @@ fun AnimationEditor(
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
                     TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
+                    TextButton(onClick = { showStudioFeatures = true }) { Text("Producción") }
                 }
                 DrawingCanvas(
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp),
@@ -410,6 +478,39 @@ fun AnimationEditor(
             }
         }
     }
+    if (showStudioFeatures) {
+        StudioFeaturesDialog(
+            project = liveProject,
+            selectedFrame = frameIndex,
+            onProjectChange = { updated ->
+                brushSize = updated.brushSize
+                publishProject(updated)
+            },
+            onChooseAudio = { audioLauncher.launch(arrayOf("audio/*")) },
+            onToggleAudioPreview = {
+                runCatching {
+                    val player = audioPlayer
+                    if (player != null) {
+                        if (player.isPlaying) {
+                            player.pause()
+                            audioPlaying = false
+                        } else {
+                            player.start()
+                            audioPlaying = true
+                        }
+                    }
+                }.onFailure {
+                    Toast.makeText(context, "No se pudo reproducir el audio", Toast.LENGTH_SHORT).show()
+                }
+            },
+            audioPlaying = audioPlaying,
+            onExportSequence = {
+                exportLauncher.launch("${liveProject.name}_frames.zip")
+            },
+            onClose = { showStudioFeatures = false }
+        )
+    }
+
     if (showFps) {
         var fpsValue by remember(project.fps) { mutableFloatStateOf(project.fps.toFloat()) }
         AlertDialog(
