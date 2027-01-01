@@ -18,7 +18,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -62,7 +65,8 @@ data class DrawingPoint(val x: Float, val y: Float)
 data class DrawingStroke(
     val points: List<DrawingPoint>,
     val color: Int,
-    val width: Float
+    val width: Float,
+    val isEraser: Boolean = false
 )
 
 data class AnimationFrame(
@@ -95,6 +99,7 @@ object ProjectStorage {
                                 put(JSONObject().apply {
                                     put("color", stroke.color)
                                     put("width", stroke.width)
+                                    put("isEraser", stroke.isEraser)
                                     put("points", JSONArray().apply {
                                         stroke.points.forEach { point ->
                                             put(JSONObject().apply {
@@ -110,7 +115,13 @@ object ProjectStorage {
                 }
             })
         }
-        File(folder(context), "${project.id}.json").writeText(json.toString())
+        val destination = File(folder(context), "${project.id}.json")
+        val temporary = File(folder(context), "${project.id}.tmp")
+        temporary.writeText(json.toString())
+        if (!temporary.renameTo(destination)) {
+            destination.writeText(temporary.readText())
+            temporary.delete()
+        }
     }
 
     fun loadAll(context: android.content.Context): List<AnimationProject> {
@@ -147,7 +158,8 @@ object ProjectStorage {
                                 DrawingStroke(
                                     points,
                                     strokeJson.optInt("color", 0xFF2585D1.toInt()),
-                                    strokeJson.optDouble("width", 5.0).toFloat()
+                                    strokeJson.optDouble("width", 5.0).toFloat(),
+                                    strokeJson.optBoolean("isEraser", false)
                                 )
                             )
                         }
@@ -729,7 +741,8 @@ fun DrawingCanvas(
     onCommit: (DrawingStroke) -> Unit
 ) {
     Canvas(
-        modifier.clip(RoundedCornerShape(7.dp))
+        modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .clip(RoundedCornerShape(7.dp))
             .background(Color.White)
             .pointerInput(tool, color, size) {
                 detectDragGestures(
@@ -745,13 +758,9 @@ fun DrawingCanvas(
                     },
                     onDragEnd = {
                         if (currentPoints.isNotEmpty()) {
-                            val strokeColor = if (tool == "Borrador") {
-                                Color.White.toArgbCompat()
-                            } else {
-                                Color(color).copy(
-                                    alpha = if (tool == "Marcador") 0.45f else 1f
-                                ).toArgbCompat()
-                            }
+                            val strokeColor = Color(color).copy(
+                                alpha = if (tool == "Marcador") 0.45f else 1f
+                            ).toArgbCompat()
                             val strokeWidth = when (tool) {
                                 "Borrador" -> size * 3f
                                 "Pincel" -> size * 1.8f
@@ -762,7 +771,8 @@ fun DrawingCanvas(
                                 DrawingStroke(
                                     currentPoints.toList(),
                                     strokeColor,
-                                    strokeWidth
+                                    strokeWidth,
+                                    isEraser = tool == "Borrador"
                                 )
                             )
                         }
@@ -793,7 +803,8 @@ fun DrawingCanvas(
                         width = stroke.width,
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round
-                    )
+                    ),
+                    blendMode = if (stroke.isEraser) BlendMode.Clear else BlendMode.SrcOver
                 )
             }
         }
@@ -813,9 +824,9 @@ fun DrawingCanvas(
             drawOne(
                 DrawingStroke(
                     currentPoints.toList(),
-                    if (tool == "Borrador") Color.White.toArgbCompat()
-                    else color,
-                    size
+                    color,
+                    size,
+                    isEraser = tool == "Borrador"
                 )
             )
         }
