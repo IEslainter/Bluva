@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.eslainter.bluva.data.RigCharacter
 import com.eslainter.bluva.data.RigPart
+import com.eslainter.bluva.data.RigHierarchyEngine
 import com.eslainter.bluva.data.RigVector
 import kotlin.math.cos
 import kotlin.math.sin
@@ -131,14 +132,14 @@ internal fun RigCanvas(
             drawLine(Color(0xFF38566B), Offset(0f, center.y), Offset(size.width, center.y), 1f)
 
             fun screenPoint(part: RigPart, x: Float, y: Float): Offset {
-                val sx = x * part.transform.scaleX
-                val sy = y * part.transform.scaleY
-                val radians = Math.toRadians(part.transform.rotation.toDouble())
+                val sx = x * world.scaleX
+                val sy = y * world.scaleY
+                val radians = Math.toRadians(world.rotation.toDouble())
                 val rotatedX = sx * cos(radians).toFloat() - sy * sin(radians).toFloat()
                 val rotatedY = sx * sin(radians).toFloat() + sy * cos(radians).toFloat()
                 return center + Offset(
-                    part.transform.position.x + rotatedX,
-                    part.transform.position.y + rotatedY
+                    world.position.x + rotatedX,
+                    world.position.y + rotatedY
                 )
             }
 
@@ -148,14 +149,15 @@ internal fun RigCanvas(
                 if (a != null && b != null) {
                     drawLine(
                         Color(0xFF69A9D8),
-                        center + Offset(a.transform.position.x, a.transform.position.y),
-                        center + Offset(b.transform.position.x, b.transform.position.y),
+                        center + RigHierarchyEngine.worldTransform(rig, a.id).position.let { Offset(it.x, it.y) },
+                        center + RigHierarchyEngine.worldTransform(rig, b.id).position.let { Offset(it.x, it.y) },
                         strokeWidth = 2f
                     )
                 }
             }
 
             rig.parts.filter { it.visible }.sortedBy { it.depth }.forEach { part ->
+                val world = RigHierarchyEngine.worldTransform(rig, part.id)
                 if (part.mesh.enabled && (rig.viewSettings.showMeshes || part.id == selectedPartId)) {
                     val vertices = part.mesh.vertices
                     val columns = part.mesh.columns.coerceAtLeast(1)
@@ -183,12 +185,12 @@ internal fun RigCanvas(
                     val aspect = (part.imageWidth.toFloat() / part.imageHeight.coerceAtLeast(1)).coerceIn(0.1f, 10f)
                     val displayWidth = if (aspect >= 1f) 180f else 180f * aspect
                     val displayHeight = if (aspect >= 1f) 180f / aspect else 180f
-                    val origin = center + Offset(part.transform.position.x, part.transform.position.y)
+                    val origin = center + Offset(world.position.x, world.position.y)
                     val native = drawContext.canvas.nativeCanvas
                     val checkpoint = native.save()
                     native.translate(origin.x, origin.y)
-                    native.rotate(part.transform.rotation)
-                    native.scale(part.transform.scaleX, part.transform.scaleY)
+                    native.rotate(world.rotation)
+                    native.scale(world.scaleX, world.scaleY)
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                     val mesh = part.mesh
                     val expectedVertices = mesh.columns * mesh.rows
@@ -220,11 +222,11 @@ internal fun RigCanvas(
                         drawPath(
                             transformed,
                             Color(stroke.color),
-                            style = Stroke(width = (stroke.width * (part.transform.scaleX + part.transform.scaleY) / 2f).coerceAtLeast(1f))
+                            style = Stroke(width = (stroke.width * (world.scaleX + world.scaleY) / 2f).coerceAtLeast(1f))
                         )
                     }
                 }
-                val origin = center + Offset(part.transform.position.x, part.transform.position.y)
+                val origin = center + Offset(world.position.x, world.position.y)
                 val selected = part.id == selectedPartId
                 if (part.strokes.isEmpty() && part.imageDataBase64 == null) {
                     drawCircle(
