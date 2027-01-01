@@ -46,6 +46,9 @@ internal fun RigCanvas(
     var selectedVertexId by remember(rig.id, selectedPartId) { mutableStateOf<String?>(null) }
     var rotating by remember(rig.id, selectedPartId) { mutableStateOf(false) }
     var rotationStartAngle by remember(rig.id, selectedPartId) { mutableStateOf(0f) }
+    var rotationStartValue by remember(rig.id, selectedPartId) { mutableStateOf(0f) }
+    var dragStartWorld by remember(rig.id, selectedPartId) { mutableStateOf(RigVector()) }
+    var accumulatedDrag by remember(rig.id, selectedPartId) { mutableStateOf(Offset.Zero) }
     val importedImages = remember(rig.parts) {
         rig.parts.mapNotNull { part ->
             val encoded = part.imageDataBase64 ?: return@mapNotNull null
@@ -91,7 +94,7 @@ internal fun RigCanvas(
                         }
                     }
                 }
-                .pointerInput(rig, selectedPartId, selectedVertexId) {
+                .pointerInput(selectedPartId, selectedVertexId) {
                     detectDragGestures(
                         onDragStart = { start ->
                             val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.visible && !it.locked }
@@ -100,7 +103,10 @@ internal fun RigCanvas(
                                 val center = Offset(size.width / 2f + world.position.x, size.height / 2f + world.position.y)
                                 val handle = center + Offset(0f, -42f)
                                 rotating = (handle - start).getDistance() < 20f
+                                accumulatedDrag = Offset.Zero
+                                dragStartWorld = world.position
                                 if (rotating) {
+                                    rotationStartValue = world.rotation
                                     rotationStartAngle = Math.toDegrees(
                                         atan2((start.y - center.y).toDouble(), (start.x - center.x).toDouble())
                                     ).toFloat()
@@ -121,8 +127,7 @@ internal fun RigCanvas(
                             var delta = angle - rotationStartAngle
                             while (delta > 180f) delta -= 360f
                             while (delta < -180f) delta += 360f
-                            onRotatePart(selected.id, world.rotation + delta)
-                            rotationStartAngle = angle
+                            onRotatePart(selected.id, rotationStartValue + delta)
                         } else if (selected != null && selectedVertexId != null && selected.mesh.enabled) {
                             val vertex = selected.mesh.vertices.firstOrNull { it.id == selectedVertexId }
                             if (vertex != null) {
@@ -140,11 +145,12 @@ internal fun RigCanvas(
                                 )
                             }
                         } else if (selected != null) {
+                            accumulatedDrag += dragAmount
                             onMovePart(
                                 selected.id,
                                 RigVector(
-                                    RigHierarchyEngine.worldTransform(rig, selected.id).position.x + dragAmount.x,
-                                    RigHierarchyEngine.worldTransform(rig, selected.id).position.y + dragAmount.y
+                                    dragStartWorld.x + accumulatedDrag.x,
+                                    dragStartWorld.y + accumulatedDrag.y
                                 )
                             )
                         }
