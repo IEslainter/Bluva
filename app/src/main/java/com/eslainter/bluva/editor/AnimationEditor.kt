@@ -46,6 +46,7 @@ fun AnimationEditor(
     var showTimelineWindow by remember(project.id) { mutableStateOf(true) }
     var showBrushWindow by remember(project.id) { mutableStateOf(false) }
     var showStudioFeatures by remember(project.id) { mutableStateOf(false) }
+    var showDrawingLibrary by remember(project.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var audioPlayer by remember(project.id) { mutableStateOf<MediaPlayer?>(null) }
@@ -350,6 +351,7 @@ fun AnimationEditor(
                         }
                         ToolButton("Undo", false, ::undo)
                         ToolButton("Redo", false, ::redo)
+                        TextButton(onClick = { showDrawingLibrary = true }) { Text("Dibujos") }
                         Divider(Modifier.width(1.dp).height(24.dp), color = panel2)
                         TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
                         TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
@@ -458,6 +460,7 @@ fun AnimationEditor(
                     }
                     ToolButton("Undo", false, ::undo)
                     ToolButton("Redo", false, ::redo)
+                    TextButton(onClick = { showDrawingLibrary = true }) { Text("Dibujos") }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
@@ -560,6 +563,32 @@ fun AnimationEditor(
                 exportLauncher.launch("${liveProject.name}_frames.zip")
             },
             onClose = { showStudioFeatures = false }
+        )
+    }
+
+    if (showDrawingLibrary) {
+        DrawingLibraryDialog(
+            drawings = liveProject.drawingLibrary,
+            currentStrokes = currentStrokes,
+            onSave = { name, category ->
+                publishProject(liveProject.copy(
+                    drawingLibrary = liveProject.drawingLibrary + ReusableDrawing(
+                        name = name,
+                        category = category,
+                        strokes = currentStrokes.toList()
+                    )
+                ))
+            },
+            onInsert = { drawing ->
+                updateCurrentStrokes(drawing.strokes)
+                showDrawingLibrary = false
+            },
+            onDelete = { drawingId ->
+                publishProject(liveProject.copy(
+                    drawingLibrary = liveProject.drawingLibrary.filterNot { it.id == drawingId }
+                ))
+            },
+            onClose = { showDrawingLibrary = false }
         )
     }
 
