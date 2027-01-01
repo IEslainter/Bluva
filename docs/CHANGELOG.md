@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 0.0.10 — En desarrollo
+
+- Se añadió un modo escritorio configurable desde Preferencias.
+- Se añadieron temas claro, oscuro y sistema.
+- Se añadieron seis colores de acento para personalizar la interfaz.
+- Los ajustes de apariencia y modo escritorio se guardan entre sesiones.
+- Se reorganizó el editor para permitir ocultar y mostrar timeline, pincel y capas.
+- En modo escritorio, los paneles se pueden mover y redimensionar.
+- El lienzo queda despejado por defecto: timeline visible; pincel y capas ocultos.
+- Se actualizó versionCode a 7 y versionName a 0.0.10.
+
+> Esta versión todavía requiere compilación y pruebas funcionales en dispositivo.
+
 ## 0.0.9 — En desarrollo
 
 - La relación de aspecto se elige al crear el proyecto.
