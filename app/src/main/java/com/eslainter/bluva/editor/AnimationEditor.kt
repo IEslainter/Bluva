@@ -128,15 +128,24 @@ fun AnimationEditor(
         publishProject(liveProject.copy(layers = updated))
     }
 
-    fun commitStroke(stroke: DrawingStroke) {
-        val activeLayer = liveProject.layers.firstOrNull { it.id == selectedLayerId }
-            ?: currentLayer
+    fun commitStroke(targetFrameIndex: Int, targetLayerId: String, stroke: DrawingStroke) {
+        val sourceLayers = liveProject.layers.ifEmpty { safeLayers }
+        val activeLayer = sourceLayers.firstOrNull { it.id == targetLayerId } ?: return
         if (activeLayer.locked) return
-        val existing = latestStrokes()
-        undoStack.add(existing)
-        if (undoStack.size > 40) undoStack.removeAt(0)
-        redoStack.clear()
-        updateCurrentStrokes(existing + stroke)
+        val frame = targetFrameIndex.coerceIn(0, liveProject.frames.lastIndex.coerceAtLeast(0))
+        val drawings = activeLayer.strokesByFrame.toMutableList()
+        while (drawings.size <= frame) drawings.add(emptyList())
+        val existing = drawings[frame]
+        if (targetFrameIndex == frameIndex && targetLayerId == selectedLayerId) {
+            undoStack.add(existing)
+            if (undoStack.size > 40) undoStack.removeAt(0)
+            redoStack.clear()
+        }
+        drawings[frame] = existing + stroke
+        val updatedLayers = sourceLayers.map { layer ->
+            if (layer.id == targetLayerId) layer.copy(strokesByFrame = drawings) else layer
+        }
+        publishProject(liveProject.copy(layers = updatedLayers))
     }
 
     fun undo() {
@@ -239,7 +248,7 @@ fun AnimationEditor(
                         cameraOffsetY = project.cameraOffsetY,
                         showGrid = project.showGrid,
                         currentPoints = currentPoints,
-                        onCommit = ::commitStroke
+                        onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) }
                     )
                     Timeline(
                         project, safeLayers, currentLayer.id, frameIndex,
