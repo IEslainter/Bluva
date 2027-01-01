@@ -22,7 +22,13 @@ fun ProjectHome(
     projects: List<AnimationProject>,
     onCreate: (String, Int, Int, Int) -> Unit,
     onOpen: (AnimationProject) -> Unit,
-    onDelete: (AnimationProject) -> Unit
+    onDelete: (AnimationProject) -> Unit,
+    desktopMode: Boolean,
+    onDesktopMode: (Boolean) -> Unit,
+    appearanceMode: String,
+    onAppearanceMode: (String) -> Unit,
+    accentName: String,
+    onAccentName: (String) -> Unit
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -108,16 +114,50 @@ fun ProjectHome(
                 if (selectedSection == "Preferencias") {
                     Column(
                         Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
-                            .background(Color(0xFF172231)).padding(16.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                            .background(panel).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text("Preferencias", color = Color(0xFFE8F0F8), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "Las preferencias estarán disponibles en una siguiente actualización.",
-                            color = Color(0xFF91A1B4), fontSize = 11.sp
-                        )
+                        Text("Espacio de trabajo", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Modo escritorio", color = textMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Activa una distribución pensada para trabajar con paneles.", color = Color.Gray, fontSize = 9.sp)
+                            }
+                            Switch(checked = desktopMode, onCheckedChange = onDesktopMode)
+                        }
+                        Divider(color = panel2)
+                        Text("Apariencia", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Tema de la interfaz", color = textMain, fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Sistema", "Claro", "Oscuro").forEach { mode ->
+                                FilterChip(
+                                    selected = appearanceMode == mode,
+                                    onClick = { onAppearanceMode(mode) },
+                                    label = { Text(mode, fontSize = 10.sp) }
+                                )
+                            }
+                        }
+                        Text("Color de interfaz", color = textMain, fontSize = 11.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            interfaceAccents.entries.toList().chunked(3).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    row.forEach { entry ->
+                                        FilterChip(
+                                            selected = accentName == entry.key,
+                                            onClick = { onAccentName(entry.key) },
+                                            label = {
+                                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(entry.value))
+                                                    Spacer(Modifier.width(5.dp))
+                                                    Text(entry.key, fontSize = 10.sp)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text("Los cambios se aplican inmediatamente y se conservan al cerrar la app.", color = Color.Gray, fontSize = 9.sp)
                     }
                 } else {
                     OutlinedTextField(
