@@ -78,7 +78,7 @@ fun Timeline(
                 layers.forEach { layer ->
                     Row(
                         Modifier.fillMaxWidth().height(27.dp).clip(RoundedCornerShape(4.dp))
-                            .background(if (layer.id == selectedLayerId) Color(0xFF315D86) else panel2)
+                            .background(if (layer.id == selectedLayerId) accent else panel2)
                             .clickable { onSelectLayer(layer.id) }
                             .padding(horizontal = 5.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
