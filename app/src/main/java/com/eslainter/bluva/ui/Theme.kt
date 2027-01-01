@@ -1,4 +1,4 @@
-package com.eslainter.bluva
+package com.eslainter.bluva.ui
 
 import androidx.compose.ui.graphics.Color
 
