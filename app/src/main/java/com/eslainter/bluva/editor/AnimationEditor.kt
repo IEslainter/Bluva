@@ -354,7 +354,7 @@ fun AnimationEditor(
                 Timeline(
                     project, safeLayers, currentLayer.id, frameIndex,
                     { selectedFrame = it; playing = false },
-                    { addFrame(false) }, { addFrame(true) }, ::deleteFrame
+                    { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
                 )
             }
         }
