@@ -68,6 +68,7 @@ object ProjectStorage {
             put("name", project.name)
             put("fps", project.fps.coerceIn(1, 60))
             put("brushSize", project.brushSize.coerceIn(0.5f, 160f))
+            put("stabilizer", project.stabilizer.coerceIn(0, 100))
             put("selectedColor", project.selectedColor)
             put("selectedTool", project.selectedTool)
             put("onionSkin", project.onionSkin)
@@ -204,6 +205,7 @@ object ProjectStorage {
                         fps = json.optInt("fps", 12).coerceIn(1, 60),
                         frames = frames,
                         brushSize = json.optDouble("brushSize", 5.0).toFloat().coerceIn(0.5f, 160f),
+                        stabilizer = json.optInt("stabilizer", 0).coerceIn(0, 100),
                         selectedColor = json.optInt("selectedColor", 0xFF2585D1.toInt()),
                         selectedTool = json.optString("selectedTool", "Lápiz"),
                         onionSkin = json.optBoolean("onionSkin", true),
