@@ -117,13 +117,14 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
     var frameText by remember(rig.id) { mutableStateOf("0") }
     var jointName by remember(rig.id) { mutableStateOf("Articulación") }
     var controllerName by remember(rig.id) { mutableStateOf("Controlador") }
+    var controllerBehavior by remember(rig.id) { mutableStateOf("ROTATION") }
     var poseName by remember(rig.id) { mutableStateOf("Pose nueva") }
     var previewFrame by remember(rig.id) { mutableFloatStateOf(0f) }
     var interpolation by remember(rig.id) { mutableStateOf(RigInterpolation.LINEAR) }
     val maxPreviewFrame = maxOf(60, rig.parts.flatMap { it.keyframes }.maxOfOrNull { it.frame } ?: 0)
     val evaluatedPreview = RigAnimationEngine.evaluate(rig, previewFrame.toInt(), interpolation)
     val evaluatedRig = remember(rig, previewFrame, interpolation) {
-        RigAnimationEngine.evaluateCharacter(rig, previewFrame.toInt(), interpolation)
+        RigControllerEngine.apply(RigAnimationEngine.evaluateCharacter(rig, previewFrame.toInt(), interpolation))
     }
     var selectedPartId by remember(rig.id) { mutableStateOf(rig.parts.firstOrNull()?.id) }
     val context = LocalContext.current
@@ -327,15 +328,56 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
         item {
             ModuleCard("04 · Controladores", "${rig.controllers.size} controladores") {
                 OutlinedTextField(value = controllerName, onValueChange = { controllerName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre") }, singleLine = true)
+                Text("Tipo de control", color = accent, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    listOf("ROTATION", "MOVE_X", "MOVE_Y", "SCALE").forEach { behavior ->
+                        TextButton(
+                            onClick = { controllerBehavior = behavior },
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                when (behavior) {
+                                    "ROTATION" -> "Giro"
+                                    "MOVE_X" -> "X"
+                                    "MOVE_Y" -> "Y"
+                                    else -> "Escala"
+                                },
+                                color = if (controllerBehavior == behavior) accent else Color.Gray,
+                                fontSize = 9.sp
+                            )
+                        }
+                    }
+                }
                 Button(onClick = {
                     val ids = selectedPartId?.let { listOf(it) } ?: emptyList()
-                    if (ids.isNotEmpty()) onChange(rig.copy(controllers = rig.controllers + RigController(name = controllerName, affectedPartIds = ids)))
+                    if (ids.isNotEmpty()) onChange(rig.copy(controllers = rig.controllers + RigController(
+                        name = controllerName,
+                        affectedPartIds = ids,
+                        behavior = controllerBehavior,
+                        parameters = mapOf("value" to if (controllerBehavior == "SCALE") 1f else 0f)
+                    )))
                 }, enabled = selectedPart != null) { Text("Crear controlador para pieza seleccionada") }
                 rig.controllers.forEach { controller ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(controller.name, color = textMain, fontSize = 11.sp)
                             Text("Afecta a ${controller.affectedPartIds.size} piezas · ${controller.behavior}", color = Color.Gray, fontSize = 9.sp)
+                            val value = controller.parameters["value"] ?: 0f
+                            val range = if (controller.behavior == "SCALE") 0.1f..3f else if (controller.behavior == "ROTATION") -180f..180f else -300f..300f
+                            Text(
+                                "${when (controller.behavior) { "ROTATION" -> "Rotación"; "MOVE_X" -> "Posición X"; "MOVE_Y" -> "Posición Y"; "SCALE" -> "Escala"; else -> "Valor" }}: ${"%.1f".format(value)}",
+                                color = textMain,
+                                fontSize = 9.sp
+                            )
+                            Slider(
+                                value = value.coerceIn(range.start, range.endInclusive),
+                                onValueChange = { next ->
+                                    onChange(rig.copy(controllers = rig.controllers.map { current ->
+                                        if (current.id == controller.id) current.copy(parameters = current.parameters + ("value" to next)) else current
+                                    }))
+                                },
+                                valueRange = range
+                            )
                         }
                         TextButton(onClick = { onChange(rig.copy(controllers = rig.controllers.filterNot { it.id == controller.id })) }) { Text("Quitar") }
                     }
