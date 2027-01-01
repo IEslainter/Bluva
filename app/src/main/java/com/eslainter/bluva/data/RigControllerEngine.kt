@@ -1,0 +1,26 @@
+package com.eslainter.bluva.data
+
+/**
+ * Applies controller values as absolute overrides to a render snapshot.
+ * The source character is immutable; controller values never accumulate.
+ */
+object RigControllerEngine {
+    fun apply(rig: RigCharacter): RigCharacter {
+        val partsById = rig.parts.associateBy { it.id }.toMutableMap()
+        rig.controllers.forEach { controller ->
+            val value = controller.parameters["value"] ?: 0f
+            controller.affectedPartIds.forEach { id ->
+                val part = partsById[id] ?: return@forEach
+                val transform = when (controller.behavior.uppercase()) {
+                    "ROTATION" -> part.transform.copy(rotation = value)
+                    "MOVE_X" -> part.transform.copy(position = part.transform.position.copy(x = value))
+                    "MOVE_Y" -> part.transform.copy(position = part.transform.position.copy(y = value))
+                    "SCALE" -> part.transform.copy(scaleX = value.coerceAtLeast(0.05f), scaleY = value.coerceAtLeast(0.05f))
+                    else -> part.transform
+                }
+                partsById[id] = part.copy(transform = transform)
+            }
+        }
+        return rig.copy(parts = rig.parts.map { partsById[it.id] ?: it })
+    }
+}
