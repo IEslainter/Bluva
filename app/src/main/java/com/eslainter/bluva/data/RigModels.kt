@@ -15,7 +15,7 @@ data class RigPart(
     val id: String = UUID.randomUUID().toString(), val name: String = "Pieza", val parentId: String? = null,
     val visible: Boolean = true, val locked: Boolean = false, val depth: Float = 0f,
     val pivot: RigVector = RigVector(), val transform: RigTransform = RigTransform(),
-    val strokes: List<DrawingStroke> = emptyList(), val anchors: List<RigAnchor> = emptyList(),
+    val strokes: List<DrawingStroke> = emptyList(), val imageDataBase64: String? = null, val imageWidth: Int = 0, val imageHeight: Int = 0, val anchors: List<RigAnchor> = emptyList(),
     val mesh: RigMesh = RigMesh(), val mask: RigMask = RigMask(), val variants: List<RigVariant> = emptyList(),
     val keyframes: List<RigPartKeyframe> = emptyList(), val motionBlurAmount: Float = 0f,
     val motionBlurDirection: Float = 0f, val motionBlurSamples: Int = 4, val motionBlurDuration: Float = 1f
