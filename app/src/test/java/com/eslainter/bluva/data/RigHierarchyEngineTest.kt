@@ -79,4 +79,13 @@ class RigHierarchyEngineTest {
         assertEquals(7f, world.position.x, 0.001f)
         assertEquals(9f, world.position.y, 0.001f)
     }
+
+    @Test
+    fun fixedJointConstrainsChildBeforeWorldComposition() {
+        val parent = RigPart(id = "body", transform = RigTransform(rotation = 25f))
+        val child = RigPart(id = "arm", parentId = "body", transform = RigTransform(rotation = 80f))
+        val joint = RigJoint(partAId = "body", partBId = "arm", type = "FIXED", restRotation = 10f)
+        val world = RigHierarchyEngine.worldTransform(RigCharacter(parts = listOf(parent, child), joints = listOf(joint)), "arm")
+        assertEquals(35f, world.rotation, 0.001f)
+    }
 }
