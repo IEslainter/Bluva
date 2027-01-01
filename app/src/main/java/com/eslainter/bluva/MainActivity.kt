@@ -32,7 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
+import androidx.compose.runtime.withFrameNanos
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -78,6 +78,10 @@ data class AnimationProject(
     val name: String,
     val fps: Int = 12,
     val frames: List<AnimationFrame> = listOf(AnimationFrame()),
+    val brushSize: Float = 5f,
+    val selectedColor: Int = 0xFF2585D1.toInt(),
+    val selectedTool: String = "Lápiz",
+    val onionSkin: Boolean = true,
     val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -89,7 +93,11 @@ object ProjectStorage {
         val json = JSONObject().apply {
             put("id", project.id)
             put("name", project.name)
-            put("fps", project.fps)
+            put("fps", project.fps.coerceIn(1, 60))
+            put("brushSize", project.brushSize.coerceIn(1f, 35f))
+            put("selectedColor", project.selectedColor)
+            put("selectedTool", project.selectedTool)
+            put("onionSkin", project.onionSkin)
             put("updatedAt", project.updatedAt)
             put("frames", JSONArray().apply {
                 project.frames.forEach { frame ->
@@ -169,8 +177,13 @@ object ProjectStorage {
                     AnimationProject(
                         id = json.getString("id"),
                         name = json.optString("name", "Proyecto"),
-                        fps = json.optInt("fps", 12),
+                        fps = json.optInt("fps", 12).coerceIn(1, 60),
                         frames = frames.ifEmpty { listOf(AnimationFrame()) },
+                        brushSize = json.optDouble("brushSize", 5.0).toFloat().coerceIn(1f, 35f),
+                        selectedColor = json.optInt("selectedColor", 0xFF2585D1.toInt()),
+                        selectedTool = json.optString("selectedTool", "Lápiz")
+                            .takeIf { it in listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea") } ?: "Lápiz",
+                        onionSkin = json.optBoolean("onionSkin", true),
                         updatedAt = json.optLong("updatedAt")
                     )
                 } catch (_: Exception) {
@@ -501,10 +514,10 @@ fun AnimationEditor(
     onBack: () -> Unit
 ) {
     var selectedFrame by remember(project.id) { mutableIntStateOf(0) }
-    var selectedTool by remember(project.id) { mutableStateOf("Lápiz") }
-    var brushSize by remember(project.id) { mutableFloatStateOf(5f) }
-    var selectedColor by remember(project.id) { mutableIntStateOf(palette[1]) }
-    var onionSkin by remember(project.id) { mutableStateOf(true) }
+    var selectedTool by remember(project.id) { mutableStateOf(project.selectedTool) }
+    var brushSize by remember(project.id) { mutableFloatStateOf(project.brushSize) }
+    var selectedColor by remember(project.id) { mutableIntStateOf(project.selectedColor) }
+    var onionSkin by remember(project.id) { mutableStateOf(project.onionSkin) }
     var playing by remember(project.id) { mutableStateOf(false) }
     var showFps by remember { mutableStateOf(false) }
     val currentPoints = remember(project.id) { mutableStateListOf<DrawingPoint>() }
@@ -514,9 +527,19 @@ fun AnimationEditor(
     val next = project.frames.getOrNull(selectedFrame + 1)
 
     LaunchedEffect(playing, project.fps, project.frames.size) {
+        var previousNanos = 0L
+        var accumulatedNanos = 0L
+        val frameDurationNanos = 1_000_000_000L / project.fps.coerceIn(1, 60)
         while (playing && project.frames.isNotEmpty()) {
-            delay(1000L / project.fps.coerceIn(1, 60))
-            selectedFrame = (selectedFrame + 1) % project.frames.size
+            val now = withFrameNanos { it }
+            if (previousNanos != 0L) {
+                accumulatedNanos += (now - previousNanos).coerceAtMost(250_000_000L)
+                while (accumulatedNanos >= frameDurationNanos) {
+                    selectedFrame = (selectedFrame + 1) % project.frames.size
+                    accumulatedNanos -= frameDurationNanos
+                }
+            }
+            previousNanos = now
         }
     }
 
@@ -542,7 +565,10 @@ fun AnimationEditor(
             Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ToolRail(
                     selectedTool = selectedTool,
-                    onTool = { selectedTool = it },
+                    onTool = {
+                        selectedTool = it
+                        onChange(project.copy(selectedTool = it))
+                    },
                     onUndo = {
                         if (frame.strokes.isNotEmpty()) {
                             updateFrame(frame.copy(strokes = frame.strokes.dropLast(1)))
@@ -587,11 +613,20 @@ fun AnimationEditor(
 
                 PropertiesPanel(
                     color = selectedColor,
-                    onColor = { selectedColor = it },
+                    onColor = {
+                        selectedColor = it
+                        onChange(project.copy(selectedColor = it))
+                    },
                     size = brushSize,
-                    onSize = { brushSize = it },
+                    onSize = {
+                        brushSize = it
+                        onChange(project.copy(brushSize = it))
+                    },
                     onion = onionSkin,
-                    onOnion = { onionSkin = it },
+                    onOnion = {
+                        onionSkin = it
+                        onChange(project.copy(onionSkin = it))
+                    },
                     fps = project.fps,
                     onFps = { showFps = true },
                     playing = playing,
@@ -608,7 +643,10 @@ fun AnimationEditor(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea").forEach {
-                        ToolButton(it, selectedTool == it) { selectedTool = it }
+                        ToolButton(it, selectedTool == it) {
+                        selectedTool = it
+                        onChange(project.copy(selectedTool = it))
+                    }
                     }
                     ToolButton("Deshacer", false) {
                         if (frame.strokes.isNotEmpty()) {
@@ -632,16 +670,25 @@ fun AnimationEditor(
                     Text("Tamaño", color = textMain, fontSize = 12.sp)
                     Slider(
                         value = brushSize,
-                        onValueChange = { brushSize = it },
+                        onValueChange = {
+                            brushSize = it
+                            onChange(project.copy(brushSize = it))
+                        },
                         valueRange = 1f..35f,
                         modifier = Modifier.weight(1f)
                     )
                     Text("${brushSize.toInt()}", color = accent)
                 }
-                ColorPalette(selectedColor, onColor = { selectedColor = it })
+                ColorPalette(selectedColor, onColor = {
+                    selectedColor = it
+                    onChange(project.copy(selectedColor = it))
+                })
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text("Onion skin", color = textMain, fontSize = 12.sp)
-                    Switch(checked = onionSkin, onCheckedChange = { onionSkin = it })
+                    Switch(checked = onionSkin, onCheckedChange = {
+                        onionSkin = it
+                        onChange(project.copy(onionSkin = it))
+                    })
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { showFps = true }) { Text("${project.fps} FPS") }
                     TextButton(onClick = { playing = !playing }) {
