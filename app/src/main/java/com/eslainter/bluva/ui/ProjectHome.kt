@@ -1,6 +1,7 @@
-package com.eslainter.bluva
+package com.eslainter.bluva.ui
 
 import com.eslainter.bluva.*
+import com.eslainter.bluva.data.*
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
