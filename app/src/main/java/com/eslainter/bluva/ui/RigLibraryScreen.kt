@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -30,7 +31,7 @@ fun RigLibraryScreen(
     val selected = draft ?: rigs.firstOrNull { it.id == selectedId }
 
     Column(Modifier.fillMaxSize().background(bg).padding(14.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("BIBLIOTECA DE RIGS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(selected?.name ?: "Personajes", color = textMain, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -50,8 +51,8 @@ fun RigLibraryScreen(
             }
             Spacer(Modifier.height(8.dp))
             if (rigs.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Todavía no hay personajes", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Text("Crea un rig para comenzar a construir tu personaje.", color = Color.Gray, fontSize = 10.sp)
                     }
@@ -79,7 +80,7 @@ fun RigLibraryScreen(
             RigEditorPanel(
                 rig = selected,
                 onChange = { draft = it },
-                onSave = { onSave(selected); draft = selected.copy(version = selected.version + 1) },
+                onSave = { onSave(selected) },
                 onDelete = { onDelete(selected); draft = null; selectedId = null }
             )
         }
@@ -88,9 +89,7 @@ fun RigLibraryScreen(
         AlertDialog(
             onDismissRequest = { showCreate = false },
             title = { Text("Crear personaje") },
-            text = {
-                OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Nombre del personaje") }, singleLine = true)
-            },
+            text = { OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Nombre del personaje") }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     if (newName.isNotBlank()) {
@@ -106,56 +105,141 @@ fun RigLibraryScreen(
 }
 
 @Composable
-private fun RigEditorPanel(
-    rig: RigCharacter,
-    onChange: (RigCharacter) -> Unit,
-    onSave: () -> Unit,
-    onDelete: () -> Unit
-) {
+private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, onSave: () -> Unit, onDelete: () -> Unit) {
     var partName by remember(rig.id) { mutableStateOf("") }
-    var expanded by remember { mutableStateOf(true) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        OutlinedTextField(
-            value = rig.name, onValueChange = { onChange(rig.copy(name = it)) },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Nombre") }, singleLine = true
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f)) {
-                Text(if (expanded) "Ocultar piezas" else "Mostrar piezas")
-            }
-            Button(onClick = onSave, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = accent)) {
-                Text("Guardar", color = Color(0xFF101923))
+    var frameText by remember(rig.id) { mutableStateOf("0") }
+    var jointName by remember(rig.id) { mutableStateOf("Articulación") }
+    var controllerName by remember(rig.id) { mutableStateOf("Controlador") }
+    var poseName by remember(rig.id) { mutableStateOf("Pose nueva") }
+    var selectedPartId by remember(rig.id) { mutableStateOf(rig.parts.firstOrNull()?.id) }
+    val selectedPart = rig.parts.firstOrNull { it.id == selectedPartId }
+    var pivotX by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.pivot?.x ?: 0f) }
+    var pivotY by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.pivot?.y ?: 0f) }
+
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            OutlinedTextField(value = rig.name, onValueChange = { onChange(rig.copy(name = it)) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre del personaje") }, singleLine = true)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onSave, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text("Guardar", color = Color(0xFF101923)) }
+                OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f)) { Text("Eliminar rig") }
             }
         }
-        if (expanded) {
-            Text("Jerarquía de piezas · ${rig.parts.size}", color = textMain, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                OutlinedTextField(value = partName, onValueChange = { partName = it }, modifier = Modifier.weight(1f), label = { Text("Nueva pieza") }, singleLine = true)
-                TextButton(onClick = {
-                    if (partName.isNotBlank()) {
-                        onChange(rig.copy(parts = rig.parts + RigPart(name = partName.trim())))
-                        partName = ""
-                    }
-                }) { Text("Añadir") }
-            }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                items(rig.parts, key = { it.id }) { part ->
-                    Row(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(8.dp)).padding(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        item {
+            ModuleCard("01 · Piezas y jerarquía", "${rig.parts.size} piezas") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = partName, onValueChange = { partName = it }, modifier = Modifier.weight(1f), label = { Text("Nueva pieza") }, singleLine = true)
+                    TextButton(onClick = { if (partName.isNotBlank()) { val p = RigPart(name = partName.trim()); onChange(rig.copy(parts = rig.parts + p)); selectedPartId = p.id; partName = "" } }) { Text("Añadir") }
+                }
+                rig.parts.forEach { part ->
+                    Row(Modifier.fillMaxWidth().clickable { selectedPartId = part.id }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(part.name, color = textMain, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(part.name, color = if (part.id == selectedPartId) accent else textMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text("Profundidad ${part.depth} · ${part.keyframes.size} claves", color = Color.Gray, fontSize = 9.sp)
                         }
-                        TextButton(onClick = { onChange(rig.copy(parts = rig.parts.map { if (it.id == part.id) it.copy(visible = !it.visible) else it })) }) {
-                            Text(if (part.visible) "Visible" else "Oculta", fontSize = 9.sp)
-                        }
-                        TextButton(onClick = { onChange(rig.copy(parts = rig.parts.filterNot { it.id == part.id })) }) {
-                            Text("Quitar", color = Color(0xFFFF9292), fontSize = 9.sp)
-                        }
+                        TextButton(onClick = { onChange(rig.copy(parts = rig.parts.map { if (it.id == part.id) it.copy(visible = !it.visible) else it })) }) { Text(if (part.visible) "Visible" else "Oculta") }
+                        TextButton(onClick = { onChange(rig.copy(parts = rig.parts.filterNot { it.id == part.id }, joints = rig.joints.filter { it.partAId != part.id && it.partBId != part.id }, controllers = rig.controllers.map { it.copy(affectedPartIds = it.affectedPartIds - part.id) })) }) { Text("Quitar", color = Color(0xFFFF9292)) }
+                    }
+                    Divider(color = Color.Gray.copy(alpha = .2f))
+                }
+            }
+        }
+        item {
+            ModuleCard("02 · Articulaciones y pivotes", "Conexiones entre piezas") {
+                if (selectedPart != null) {
+                    Text("Pieza seleccionada: ${selectedPart.name}", color = accent, fontSize = 11.sp)
+                    Text("Pivote X: ${pivotX.toInt()}", color = textMain, fontSize = 10.sp)
+                    Slider(value = pivotX, onValueChange = { pivotX = it }, valueRange = -500f..500f)
+                    Text("Pivote Y: ${pivotY.toInt()}", color = textMain, fontSize = 10.sp)
+                    Slider(value = pivotY, onValueChange = { pivotY = it }, valueRange = -500f..500f)
+                    Button(onClick = { onChange(rig.copy(parts = rig.parts.map { if (it.id == selectedPart.id) it.copy(pivot = RigVector(pivotX, pivotY)) else it })) }) { Text("Aplicar pivote") }
+                }
+                OutlinedTextField(value = jointName, onValueChange = { jointName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre de articulación") }, singleLine = true)
+                val candidates = rig.parts.filter { it.id != selectedPartId }
+                Button(onClick = {
+                    val a = selectedPart
+                    val b = candidates.firstOrNull()
+                    if (a != null && b != null) onChange(rig.copy(joints = rig.joints + RigJoint(name = jointName, partAId = a.id, partBId = b.id)))
+                }, enabled = selectedPart != null && candidates.isNotEmpty()) { Text("Conectar con primera pieza disponible") }
+                rig.joints.forEach { joint ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("${joint.name}: ${rig.parts.firstOrNull { it.id == joint.partAId }?.name ?: "?"} ↔ ${rig.parts.firstOrNull { it.id == joint.partBId }?.name ?: "?"}", color = textMain, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { onChange(rig.copy(joints = rig.joints.filterNot { it.id == joint.id })) }) { Text("Quitar") }
                     }
                 }
             }
-            Text("Articulaciones: ${rig.joints.size} · Controladores: ${rig.controllers.size} · Poses: ${rig.poses.size}", color = Color.Gray, fontSize = 10.sp)
         }
-        OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) { Text("Eliminar personaje", color = Color(0xFFFF9292)) }
+        item {
+            ModuleCard("03 · Mallas y deformación", selectedPart?.let { "${it.mesh.vertices.size} vértices" } ?: "Selecciona una pieza") {
+                if (selectedPart != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Malla activa", color = textMain, modifier = Modifier.weight(1f))
+                        Switch(checked = selectedPart.mesh.enabled, onCheckedChange = { enabled ->
+                            val mesh = if (enabled && selectedPart.mesh.vertices.isEmpty()) {
+                                val vertices = (0..2).flatMap { y -> (0..2).map { x -> RigMeshVertex(position = RigVector(x * 50f, y * 50f)) } }
+                                selectedPart.mesh.copy(enabled = true, columns = 3, rows = 3, vertices = vertices)
+                            } else selectedPart.mesh.copy(enabled = enabled)
+                            onChange(rig.copy(parts = rig.parts.map { if (it.id == selectedPart.id) it.copy(mesh = mesh) else it }))
+                        })
+                    }
+                    selectedPart.mesh.vertices.forEachIndexed { index, vertex ->
+                        Text("Vértice ${index + 1} · X ${vertex.position.x.toInt()} · Y ${vertex.position.y.toInt()}", color = Color.Gray, fontSize = 9.sp)
+                    }
+                    Text("La malla base se genera en una cuadrícula 3×3. La edición directa de vértices en el lienzo se integrará en la siguiente etapa.", color = Color.Gray, fontSize = 9.sp)
+                } else Text("Añade y selecciona una pieza para crear su malla.", color = Color.Gray, fontSize = 10.sp)
+            }
+        }
+        item {
+            ModuleCard("04 · Controladores", "${rig.controllers.size} controladores") {
+                OutlinedTextField(value = controllerName, onValueChange = { controllerName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre") }, singleLine = true)
+                Button(onClick = {
+                    val ids = selectedPartId?.let { listOf(it) } ?: emptyList()
+                    if (ids.isNotEmpty()) onChange(rig.copy(controllers = rig.controllers + RigController(name = controllerName, affectedPartIds = ids)))
+                }, enabled = selectedPart != null) { Text("Crear controlador para pieza seleccionada") }
+                rig.controllers.forEach { controller ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(controller.name, color = textMain, fontSize = 11.sp)
+                            Text("Afecta a ${controller.affectedPartIds.size} piezas · ${controller.behavior}", color = Color.Gray, fontSize = 9.sp)
+                        }
+                        TextButton(onClick = { onChange(rig.copy(controllers = rig.controllers.filterNot { it.id == controller.id })) }) { Text("Quitar") }
+                    }
+                }
+            }
+        }
+        item {
+            ModuleCard("05 · Timeline, poses y variantes", "${rig.poses.size} poses guardadas") {
+                OutlinedTextField(value = frameText, onValueChange = { frameText = it.filter(Char::isDigit).take(6) }, label = { Text("Fotograma") }, singleLine = true)
+                Button(onClick = {
+                    val frame = frameText.toIntOrNull() ?: 0
+                    if (selectedPart != null) {
+                        val key = RigPartKeyframe(frame = frame, transform = selectedPart.transform, depth = selectedPart.depth, visible = selectedPart.visible)
+                        onChange(rig.copy(parts = rig.parts.map { if (it.id == selectedPart.id) it.copy(keyframes = (it.keyframes.filterNot { k -> k.frame == frame } + key).sortedBy { k -> k.frame }) else it }))
+                    }
+                }, enabled = selectedPart != null) { Text("Crear clave para pieza seleccionada") }
+                OutlinedTextField(value = poseName, onValueChange = { poseName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre de pose") }, singleLine = true)
+                Button(onClick = {
+                    val pose = RigPose(name = poseName, transforms = rig.parts.associate { it.id to it.transform }, variants = emptyMap())
+                    onChange(rig.copy(poses = rig.poses + pose))
+                }, enabled = rig.parts.isNotEmpty()) { Text("Guardar pose actual") }
+                rig.poses.forEach { pose ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(pose.name, color = textMain, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                        TextButton(onClick = {
+                            onChange(rig.copy(parts = rig.parts.map { part -> pose.transforms[part.id]?.let { part.copy(transform = it) } ?: part }))
+                        }) { Text("Aplicar") }
+                        TextButton(onClick = { onChange(rig.copy(poses = rig.poses.filterNot { it.id == pose.id })) }) { Text("Eliminar") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModuleCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(title, color = textMain, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = accent, fontSize = 9.sp)
+        content()
     }
 }
