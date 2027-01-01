@@ -1,11 +1,18 @@
 # Registro de cambios
 
-## 0.0.6 — En desarrollo
+## 0.0.9 — En desarrollo
 
-- Se añadieron preferencias de herramienta, color, tamaño del pincel y onion skin al modelo de proyecto.
-- Se amplió el guardado y la carga JSON para conservar esas preferencias.
-- Se limitó el FPS cargado y guardado al rango de 1 a 60.
-- Se cambió el bucle de reproducción a un reloj de fotogramas de Compose.
-- Se actualizó la versión Android a 0.0.6 (versionCode 3).
+- La relación de aspecto se elige al crear el proyecto.
+- Los ajustes de cuadrícula, onion skin y cámara permanecen dentro del editor.
+- Preferencias queda temporalmente desactivado y muestra un aviso sobre una próxima actualización.
+- La línea de tiempo móvil se reorganiza en filas compactas por capa y celdas por fotograma.
+- Se actualizó versionCode a 6 y versionName a 0.0.9.
 
-> Estos cambios todavía requieren compilación y pruebas funcionales. Este registro no implica que la versión esté lista para distribuir.
+> Esta versión requiere compilación y pruebas funcionales antes de considerarse lista.
+
+## 0.0.8 — En desarrollo
+
+- Se reconstruyó el espacio de trabajo de animación y el sistema de capas/fotogramas.
+- Se corrigió el manejo de trazos para conservar dibujos entre acciones y fotogramas.
+
+> Estos cambios requieren pruebas en dispositivo.
