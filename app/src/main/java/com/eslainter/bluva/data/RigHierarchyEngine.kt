@@ -47,6 +47,29 @@ object RigHierarchyEngine {
         )
     }
 
+    /**
+     * Converts a desired canvas/world position into the part's local position.
+     * This lets dragging a child keep its parent relationship intact.
+     */
+    fun localPositionForWorld(rig: RigCharacter, partId: String, worldPosition: RigVector): RigVector {
+        val part = rig.parts.firstOrNull { it.id == partId } ?: return worldPosition
+        val parentId = part.parentId ?: return worldPosition
+        if (rig.parts.none { it.id == parentId }) return worldPosition
+
+        val parent = worldTransform(rig, parentId)
+        val dx = worldPosition.x - parent.position.x
+        val dy = worldPosition.y - parent.position.y
+        val radians = Math.toRadians(parent.rotation.toDouble())
+        val cosine = cos(radians).toFloat()
+        val sine = sin(radians).toFloat()
+        val unrotatedX = dx * cosine + dy * sine
+        val unrotatedY = -dx * sine + dy * cosine
+
+        val localX = if (kotlin.math.abs(parent.scaleX) < 0.0001f) 0f else unrotatedX / parent.scaleX
+        val localY = if (kotlin.math.abs(parent.scaleY) < 0.0001f) 0f else unrotatedY / parent.scaleY
+        return RigVector(localX, localY)
+    }
+
     fun canParent(rig: RigCharacter, childId: String, parentId: String?): Boolean {
         if (childId == parentId) return false
         if (parentId == null) return true
