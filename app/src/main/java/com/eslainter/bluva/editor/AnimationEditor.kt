@@ -42,9 +42,10 @@ fun AnimationEditor(
             animationEngine.play(
                 fps = project.fps,
                 frameCount = project.frames.size,
-                startFrame = selectedFrame
-            ) { frameIndex ->
-                selectedFrame = frameIndex
+                startFrame = selectedFrame,
+                onFrame = { frameIndex ->
+                    selectedFrame = frameIndex
+                }
             }
         } else {
             animationEngine.stop()
