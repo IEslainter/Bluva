@@ -132,6 +132,7 @@ internal fun RigCanvas(
             drawLine(Color(0xFF38566B), Offset(0f, center.y), Offset(size.width, center.y), 1f)
 
             fun screenPoint(part: RigPart, x: Float, y: Float): Offset {
+                val world = RigHierarchyEngine.worldTransform(rig, part.id)
                 val sx = x * world.scaleX
                 val sy = y * world.scaleY
                 val radians = Math.toRadians(world.rotation.toDouble())
