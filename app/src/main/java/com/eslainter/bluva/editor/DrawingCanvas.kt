@@ -92,11 +92,12 @@ fun DrawingCanvas(
                                 "Marcador" -> brushSize * 2.2f
                                 else -> brushSize
                             }
+                            val minCanvasSide = minOf(size.width, size.height).toFloat().coerceAtLeast(1f)
                             latestCommit.value(
                                 DrawingStroke(
                                     points = currentPoints.toList(),
                                     color = strokeColor,
-                                    width = width / size.minDimension.coerceAtLeast(1f),
+                                    width = width / minCanvasSide,
                                     isEraser = tool == "Borrador",
                                     normalized = true,
                                     shape = strokeShape
