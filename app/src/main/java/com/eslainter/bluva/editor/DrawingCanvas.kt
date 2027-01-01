@@ -1,5 +1,7 @@
 package com.eslainter.bluva
 
+import com.eslainter.bluva.data.*
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
