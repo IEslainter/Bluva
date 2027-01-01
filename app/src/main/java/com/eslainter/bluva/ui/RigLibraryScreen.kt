@@ -228,6 +228,12 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                             ) else part
                         }))
                     },
+                    onRotatePart = { partId, worldRotation ->
+                        val localRotation = RigHierarchyEngine.localRotationForWorld(evaluatedRig, partId, worldRotation)
+                        onChange(rig.copy(parts = rig.parts.map { part ->
+                            if (part.id == partId) part.copy(transform = part.transform.copy(rotation = localRotation)) else part
+                        }))
+                    },
                     onMoveVertex = { partId, vertexId, position ->
                         onChange(rig.copy(parts = rig.parts.map { part ->
                             if (part.id == partId) part.copy(
