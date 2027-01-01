@@ -1,6 +1,8 @@
 package com.eslainter.bluva.ui
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Paint
 import android.util.Base64
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -14,10 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -48,7 +47,7 @@ internal fun RigCanvas(
             runCatching {
                 val bytes = Base64.decode(encoded, Base64.DEFAULT)
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                bitmap?.let { part.id to it.asImageBitmap() }
+                bitmap?.let { part.id to it }
             }.getOrNull()
         }.filterNotNull().toMap()
     }
@@ -185,17 +184,30 @@ internal fun RigCanvas(
                     val displayWidth = if (aspect >= 1f) 180f else 180f * aspect
                     val displayHeight = if (aspect >= 1f) 180f / aspect else 180f
                     val origin = center + Offset(part.transform.position.x, part.transform.position.y)
-                    withTransform({
-                        translate(origin.x, origin.y)
-                        rotate(part.transform.rotation, pivot = Offset.Zero)
-                        scale(part.transform.scaleX, part.transform.scaleY, pivot = Offset.Zero)
-                    }) {
-                        drawImage(
+                    val native = drawContext.canvas.nativeCanvas
+                    val checkpoint = native.save()
+                    native.translate(origin.x, origin.y)
+                    native.rotate(part.transform.rotation)
+                    native.scale(part.transform.scaleX, part.transform.scaleY)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    val mesh = part.mesh
+                    val expectedVertices = mesh.columns * mesh.rows
+                    if (mesh.enabled && mesh.columns >= 2 && mesh.rows >= 2 && mesh.vertices.size == expectedVertices) {
+                        val points = FloatArray(expectedVertices * 2)
+                        mesh.vertices.forEachIndexed { index, vertex ->
+                            points[index * 2] = (vertex.position.x / 100f - 0.5f) * displayWidth
+                            points[index * 2 + 1] = (vertex.position.y / 100f - 0.5f) * displayHeight
+                        }
+                        native.drawBitmapMesh(bitmap, mesh.columns - 1, mesh.rows - 1, points, 0, null, 0, paint)
+                    } else {
+                        native.drawBitmap(
                             bitmap,
-                            dstOffset = IntOffset((-displayWidth / 2f).toInt(), (-displayHeight / 2f).toInt()),
-                            dstSize = IntSize(displayWidth.toInt().coerceAtLeast(1), displayHeight.toInt().coerceAtLeast(1))
+                            null,
+                            android.graphics.RectF(-displayWidth / 2f, -displayHeight / 2f, displayWidth / 2f, displayHeight / 2f),
+                            paint
                         )
                     }
+                    native.restoreToCount(checkpoint)
                 }
                 part.strokes.forEach { stroke ->
                     if (stroke.points.isNotEmpty()) {
