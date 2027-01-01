@@ -1,77 +1,105 @@
 package com.eslainter.bluva.editor
 
-import androidx.compose.runtime.*
-import androidx.compose.ui.text.font.FontWeight
-import com.eslainter.bluva.*
-import com.eslainter.bluva.data.*
-import com.eslainter.bluva.ui.*
-
-import com.eslainter.bluva.data.*
-
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.eslainter.bluva.data.AnimationLayer
+import com.eslainter.bluva.data.DrawingPoint
+import com.eslainter.bluva.data.DrawingStroke
 
 @Composable
 fun DrawingCanvas(
     modifier: Modifier,
-    frame: AnimationFrame,
-    previous: AnimationFrame?,
-    next: AnimationFrame?,
+    layers: List<AnimationLayer>,
+    frameIndex: Int,
+    selectedLayerId: String,
     onion: Boolean,
+    onionPrevious: Int,
+    onionNext: Int,
+    onionOpacity: Float,
     tool: String,
     color: Int,
-    size: Float,
+    brushSize: Float,
+    cameraZoom: Float,
+    cameraOffsetX: Float,
+    cameraOffsetY: Float,
+    showGrid: Boolean,
     currentPoints: MutableList<DrawingPoint>,
     onCommit: (DrawingStroke) -> Unit
 ) {
+    val latestCommit = rememberUpdatedState(onCommit)
+
     Canvas(
-        modifier.clip(RoundedCornerShape(7.dp))
+        modifier
+            .clip(RoundedCornerShape(8.dp))
             .background(Color.White)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .pointerInput(tool, color, size) {
+            .pointerInput(tool, color, brushSize, frameIndex, selectedLayerId) {
                 detectDragGestures(
                     onDragStart = { offset ->
                         currentPoints.clear()
-                        currentPoints.add(DrawingPoint(offset.x, offset.y))
+                        currentPoints.add(
+                            DrawingPoint(
+                                (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                (offset.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            )
+                        )
                     },
                     onDrag = { change, _ ->
                         currentPoints.add(
-                            DrawingPoint(change.position.x, change.position.y)
+                            DrawingPoint(
+                                (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                (change.position.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            )
                         )
                         change.consume()
                     },
                     onDragEnd = {
                         if (currentPoints.isNotEmpty()) {
-                            val strokeColor = Color(color).copy(
-                                alpha = if (tool == "Marcador") 0.45f else 1f
-                            ).toArgbCompat()
-                            val strokeWidth = when (tool) {
-                                "Borrador" -> size * 3f
-                                "Pincel" -> size * 1.8f
-                                "Marcador" -> size * 2.5f
-                                else -> size
+                            val strokeShape = when (tool) {
+                                "Línea" -> "line"
+                                "Rectángulo" -> "rectangle"
+                                "Elipse" -> "ellipse"
+                                else -> "path"
                             }
-                            val committedPoints = if (tool == "Línea" && currentPoints.size > 1) {
-                                listOf(currentPoints.first(), currentPoints.last())
-                            } else {
-                                currentPoints.toList()
+                            val strokeColor = android.graphics.Color.argb(
+                                if (tool == "Marcador") 115 else 255,
+                                android.graphics.Color.red(color),
+                                android.graphics.Color.green(color),
+                                android.graphics.Color.blue(color)
+                            )
+                            val width = when (tool) {
+                                "Borrador" -> brushSize * 3f
+                                "Pincel" -> brushSize * 1.65f
+                                "Marcador" -> brushSize * 2.2f
+                                else -> brushSize
                             }
-                            onCommit(
+                            latestCommit.value(
                                 DrawingStroke(
-                                    committedPoints,
-                                    strokeColor,
-                                    strokeWidth,
-                                    isEraser = tool == "Borrador"
+                                    points = currentPoints.toList(),
+                                    color = strokeColor,
+                                    width = width / size.minDimension.coerceAtLeast(1f),
+                                    isEraser = tool == "Borrador",
+                                    normalized = true,
+                                    shape = strokeShape
                                 )
                             )
                         }
@@ -81,63 +109,135 @@ fun DrawingCanvas(
                 )
             }
     ) {
-        fun drawOne(stroke: DrawingStroke, tint: Color? = null) {
+        val canvasCenter = Offset(size.width / 2f, size.height / 2f)
+
+        if (showGrid) {
+            val step = (size.minDimension / 20f).coerceAtLeast(12f)
+            var x = 0f
+            while (x <= size.width) {
+                drawLine(Color(0xFFE9EDF1), Offset(x, 0f), Offset(x, size.height), 0.7f)
+                x += step
+            }
+            var y = 0f
+            while (y <= size.height) {
+                drawLine(Color(0xFFE9EDF1), Offset(0f, y), Offset(size.width, y), 0.7f)
+                y += step
+            }
+        }
+
+        fun drawOne(stroke: DrawingStroke, tint: Color? = null, layerOpacity: Float = 1f) {
             if (stroke.points.isEmpty()) return
-            val paint = tint ?: Color(stroke.color)
-            if (stroke.points.size == 1) {
-                drawCircle(
-                    paint,
-                    stroke.width / 2,
-                    Offset(stroke.points[0].x, stroke.points[0].y),
-                    blendMode = if (stroke.isEraser) BlendMode.Clear else BlendMode.SrcOver
-                )
-            } else {
-                val path = Path().apply {
-                    moveTo(stroke.points.first().x, stroke.points.first().y)
-                    stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
+            val points = stroke.points.map {
+                if (stroke.normalized) Offset(it.x * size.width, it.y * size.height)
+                else Offset(it.x, it.y)
+            }
+            val width = if (stroke.normalized) stroke.width * size.minDimension else stroke.width
+            val paint = tint ?: Color(stroke.color).copy(alpha = Color(stroke.color).alpha * layerOpacity)
+            val start = points.first()
+            val end = points.last()
+            val blend = if (stroke.isEraser) BlendMode.Clear else BlendMode.SrcOver
+
+            when (stroke.shape) {
+                "rectangle" -> {
+                    val left = minOf(start.x, end.x)
+                    val top = minOf(start.y, end.y)
+                    drawRect(
+                        color = paint,
+                        topLeft = Offset(left, top),
+                        size = Size(kotlin.math.abs(end.x - start.x), kotlin.math.abs(end.y - start.y)),
+                        style = Stroke(width = width.coerceAtLeast(0.8f)),
+                        blendMode = blend
+                    )
                 }
-                drawPath(
-                    path,
-                    paint,
-                    style = Stroke(
-                        width = stroke.width,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
-                    ),
-                    blendMode = if (stroke.isEraser) BlendMode.Clear else BlendMode.SrcOver
-                )
+                "ellipse" -> {
+                    val left = minOf(start.x, end.x)
+                    val top = minOf(start.y, end.y)
+                    drawOval(
+                        color = paint,
+                        topLeft = Offset(left, top),
+                        size = Size(kotlin.math.abs(end.x - start.x), kotlin.math.abs(end.y - start.y)),
+                        style = Stroke(width = width.coerceAtLeast(0.8f)),
+                        blendMode = blend
+                    )
+                }
+                else -> {
+                    if (points.size == 1) {
+                        drawCircle(
+                            color = paint,
+                            radius = (width / 2f).coerceAtLeast(0.5f),
+                            center = start,
+                            blendMode = blend
+                        )
+                    } else {
+                        val path = Path().apply {
+                            moveTo(start.x, start.y)
+                            points.drop(1).forEach { lineTo(it.x, it.y) }
+                        }
+                        drawPath(
+                            path,
+                            paint,
+                            style = Stroke(
+                                width = width.coerceAtLeast(0.8f),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
+                            ),
+                            blendMode = blend
+                        )
+                    }
+                }
             }
         }
 
+        // Onion skin is deliberately limited to the selected layer so adjacent
+        // poses stay readable while other cels remain visible at their current frame.
         if (onion) {
-            previous?.strokes?.forEach {
-                drawOne(it, Color(0x66F05B70))
-            }
-            next?.strokes?.forEach {
-                drawOne(it, Color(0x6654B98A))
+            val selected = layers.firstOrNull { it.id == selectedLayerId }
+            selected?.let { layer ->
+                for (distance in onionPrevious downTo 1) {
+                    val previous = layer.strokesByFrame.getOrNull(frameIndex - distance)
+                    val alpha = onionOpacity / distance.coerceAtLeast(1)
+                    previous?.forEach { drawOne(it, Color(0xFFE65C70).copy(alpha = alpha)) }
+                }
+                for (distance in 1..onionNext) {
+                    val following = layer.strokesByFrame.getOrNull(frameIndex + distance)
+                    val alpha = onionOpacity / distance.coerceAtLeast(1)
+                    following?.forEach { drawOne(it, Color(0xFF43A887).copy(alpha = alpha)) }
+                }
             }
         }
 
-        frame.strokes.forEach { drawOne(it) }
+        layers.filter { it.visible }.forEach { layer ->
+            val strokes = layer.strokesByFrame.getOrNull(frameIndex).orEmpty()
+            val parallax = 1f - (layer.depth.coerceIn(0f, 100f) / 100f)
+            val depthScale = 1f - (layer.depth.coerceIn(0f, 100f) / 500f)
 
-        if (currentPoints.isNotEmpty()) {
-            drawOne(
-                DrawingStroke(
-                    currentPoints.toList(),
-                    color,
-                    size,
-                    isEraser = tool == "Borrador"
-                )
-            )
+            // Isolate each cel plane so an eraser affects only that layer.
+            drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
+            withTransform({
+                translate(cameraOffsetX * parallax, cameraOffsetY * parallax)
+                scale(cameraZoom * depthScale, cameraZoom * depthScale, canvasCenter)
+            }) {
+                strokes.forEach { drawOne(it, layerOpacity = layer.opacity) }
+                if (layer.id == selectedLayerId && currentPoints.isNotEmpty()) {
+                    val previewShape = when (tool) {
+                        "Línea" -> "line"
+                        "Rectángulo" -> "rectangle"
+                        "Elipse" -> "ellipse"
+                        else -> "path"
+                    }
+                    drawOne(
+                        DrawingStroke(
+                            points = currentPoints.toList(),
+                            color = color,
+                            width = brushSize / size.minDimension.coerceAtLeast(1f),
+                            isEraser = tool == "Borrador",
+                            normalized = true,
+                            shape = previewShape
+                        )
+                    )
+                }
+            }
+            drawContext.canvas.restore()
         }
     }
-}
-
-private fun Color.toArgbCompat(): Int {
-    return android.graphics.Color.argb(
-        (alpha * 255).toInt(),
-        (red * 255).toInt(),
-        (green * 255).toInt(),
-        (blue * 255).toInt()
-    )
 }
