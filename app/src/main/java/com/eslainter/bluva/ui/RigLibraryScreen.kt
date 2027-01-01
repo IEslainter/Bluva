@@ -214,7 +214,7 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
             OutlinedTextField(value = rig.name, onValueChange = { onChange(rig.copy(name = it)) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre del personaje") }, singleLine = true)
             OutlinedTextField(
                 value = rig.folderPath,
-                onValueChange = { onChange(rig.copy(folderPath = it.trimStart('/').replace("//", "/")) },
+                onValueChange = { onChange(rig.copy(folderPath = it.trimStart('/').replace("//", "/"))) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Carpeta (ej. Personajes/Principales)") },
                 singleLine = true
