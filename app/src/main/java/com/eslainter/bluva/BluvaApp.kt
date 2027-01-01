@@ -36,9 +36,6 @@ fun BluvaApp() {
         val index = projects.indexOfFirst { it.id == updated.id }
         if (index >= 0) projects[index] = updated else projects.add(updated)
         active = updated
-
-        // Disk I/O is kept off the UI thread. A mutex preserves save order so
-        // a slower previous write cannot overwrite a newer drawing.
         scope.launch(Dispatchers.IO) {
             runCatching {
                 saveMutex.withLock { ProjectStorage.save(context, updated) }
@@ -51,12 +48,14 @@ fun BluvaApp() {
             if (active == null) {
                 ProjectHome(
                     projects = projects,
-                    onCreate = { name, fps ->
+                    onCreate = { name, fps, canvasWidth, canvasHeight ->
                         save(
                             AnimationProject(
                                 id = UUID.randomUUID().toString(),
                                 name = name,
                                 fps = fps,
+                                canvasWidth = canvasWidth,
+                                canvasHeight = canvasHeight,
                                 layers = listOf(
                                     AnimationLayer(
                                         id = UUID.randomUUID().toString(),
