@@ -122,6 +122,9 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
     var interpolation by remember(rig.id) { mutableStateOf(RigInterpolation.LINEAR) }
     val maxPreviewFrame = maxOf(60, rig.parts.flatMap { it.keyframes }.maxOfOrNull { it.frame } ?: 0)
     val evaluatedPreview = RigAnimationEngine.evaluate(rig, previewFrame.toInt(), interpolation)
+    val evaluatedRig = remember(rig, previewFrame, interpolation) {
+        RigAnimationEngine.evaluateCharacter(rig, previewFrame.toInt(), interpolation)
+    }
     var selectedPartId by remember(rig.id) { mutableStateOf(rig.parts.firstOrNull()?.id) }
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -199,7 +202,7 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                     }
                 }
                 RigCanvas(
-                    rig = rig,
+                    rig = evaluatedRig,
                     selectedPartId = selectedPartId,
                     onSelectPart = { selectedPartId = it },
                     onMovePart = { partId, position ->
