@@ -30,6 +30,15 @@ class RigHierarchyEngineTest {
     }
 
     @Test
+    fun connectedJointClampsChildRotation() {
+        val parent = RigPart(id = "body")
+        val child = RigPart(id = "arm", parentId = "body", transform = RigTransform(rotation = 80f))
+        val joint = RigJoint(name = "Codo", partAId = "body", partBId = "arm", minRotation = -30f, maxRotation = 45f)
+        val world = RigHierarchyEngine.worldTransform(RigCharacter(parts = listOf(parent, child), joints = listOf(joint)), "arm")
+        assertEquals(45f, world.rotation, 0.001f)
+    }
+
+    @Test
     fun missingParentLeavesPartInLocalSpace() {
         val child = RigPart(id = "child", parentId = "missing", transform = RigTransform(position = RigVector(7f, 9f)))
         val world = RigHierarchyEngine.worldTransform(RigCharacter(parts = listOf(child)), "child")
