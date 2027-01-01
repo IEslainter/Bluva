@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -28,7 +27,9 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { BluvaApp() }
+        setContent {
+            BluvaApp()
+        }
     }
 }
 
@@ -48,27 +49,23 @@ fun BluvaApp() {
         mutableStateListOf(AnimationFrame())
     }
 
+    val currentPoints = remember {
+        mutableStateListOf<Offset>()
+    }
+
     var selectedFrame by remember { mutableIntStateOf(0) }
     var selectedTool by remember { mutableStateOf("Pincel") }
     var isPlaying by remember { mutableStateOf(false) }
     var fps by remember { mutableIntStateOf(12) }
 
-    val currentPoints = remember {
-        mutableStateListOf<Offset>()
-    }
-
-    val frame = frames[selectedFrame]
-
     val backgroundColor = Color(0xFFF8F9FC)
     val darkColor = Color(0xFF111827)
     val accentColor = Color(0xFF69A9E8)
 
-    LaunchedEffect(isPlaying, fps, frames.size) {
-        if (isPlaying) {
-            while (true) {
-                delay(1000L / fps)
-                selectedFrame = (selectedFrame + 1) % frames.size
-            }
+    LaunchedEffect(isPlaying, fps) {
+        while (isPlaying) {
+            delay(1000L / fps)
+            selectedFrame = (selectedFrame + 1) % frames.size
         }
     }
 
@@ -90,6 +87,7 @@ fun BluvaApp() {
                         color = Color(0xFFB9DEFF),
                         style = MaterialTheme.typography.headlineMedium
                     )
+
                     Text(
                         "2D ANIMATION STUDIO",
                         color = Color.LightGray,
@@ -106,7 +104,6 @@ fun BluvaApp() {
 
             Spacer(Modifier.height(18.dp))
 
-            // HERRAMIENTAS
             Text(
                 "HERRAMIENTAS",
                 color = Color.Gray,
@@ -121,14 +118,16 @@ fun BluvaApp() {
             ) {
                 ToolButton(
                     text = "Pincel",
-                    selected = selectedTool == "Pincel"
+                    selected = selectedTool == "Pincel",
+                    modifier = Modifier.weight(1f)
                 ) {
                     selectedTool = "Pincel"
                 }
 
                 ToolButton(
                     text = "Borrador",
-                    selected = selectedTool == "Borrador"
+                    selected = selectedTool == "Borrador",
+                    modifier = Modifier.weight(1f)
                 ) {
                     selectedTool = "Borrador"
                 }
@@ -136,6 +135,7 @@ fun BluvaApp() {
                 OutlinedButton(
                     onClick = {
                         val strokes = frames[selectedFrame].strokes
+
                         if (strokes.isNotEmpty()) {
                             frames[selectedFrame] =
                                 frames[selectedFrame].copy(
@@ -152,7 +152,6 @@ fun BluvaApp() {
 
             Spacer(Modifier.height(12.dp))
 
-            // LIENZO
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -191,14 +190,18 @@ fun BluvaApp() {
                             onDragEnd = {
                                 if (currentPoints.isNotEmpty()) {
                                     val color =
-                                        if (selectedTool == "Borrador")
+                                        if (selectedTool == "Borrador") {
                                             backgroundColor
-                                        else Color(0xFF2585D1)
+                                        } else {
+                                            Color(0xFF2585D1)
+                                        }
 
                                     val width =
-                                        if (selectedTool == "Borrador")
+                                        if (selectedTool == "Borrador") {
                                             28f
-                                        else 5f
+                                        } else {
+                                            5f
+                                        }
 
                                     val newStroke = DrawingStroke(
                                         points = currentPoints.toList(),
@@ -221,21 +224,10 @@ fun BluvaApp() {
                         )
                     }
             ) {
-                val allStrokes = frame.strokes
+                val frame = frames[selectedFrame]
 
                 fun drawStroke(stroke: DrawingStroke) {
                     if (stroke.points.isEmpty()) return
-
-                    val path = Path().apply {
-                        moveTo(
-                            stroke.points.first().x,
-                            stroke.points.first().y
-                        )
-
-                        stroke.points.drop(1).forEach {
-                            lineTo(it.x, it.y)
-                        }
-                    }
 
                     if (stroke.points.size == 1) {
                         drawCircle(
@@ -244,6 +236,17 @@ fun BluvaApp() {
                             center = stroke.points.first()
                         )
                     } else {
+                        val path = Path().apply {
+                            moveTo(
+                                stroke.points.first().x,
+                                stroke.points.first().y
+                            )
+
+                            stroke.points.drop(1).forEach { point ->
+                                lineTo(point.x, point.y)
+                            }
+                        }
+
                         drawPath(
                             path = path,
                             color = stroke.color,
@@ -254,19 +257,26 @@ fun BluvaApp() {
                     }
                 }
 
-                allStrokes.forEach { drawStroke(it) }
+                frame.strokes.forEach { stroke ->
+                    drawStroke(stroke)
+                }
 
-                // DIBUJO EN TIEMPO REAL
                 if (currentPoints.isNotEmpty()) {
-                    val preview = DrawingStroke(
-                        points = currentPoints.toList(),
-                        color = if (selectedTool == "Borrador")
-                            backgroundColor
-                        else Color(0xFF2585D1),
-                        width = if (selectedTool == "Borrador") 28f else 5f
+                    drawStroke(
+                        DrawingStroke(
+                            points = currentPoints.toList(),
+                            color = if (selectedTool == "Borrador") {
+                                backgroundColor
+                            } else {
+                                Color(0xFF2585D1)
+                            },
+                            width = if (selectedTool == "Borrador") {
+                                28f
+                            } else {
+                                5f
+                            }
+                        )
                     )
-
-                    drawStroke(preview)
                 }
             }
 
@@ -284,7 +294,7 @@ fun BluvaApp() {
                 )
 
                 Text(
-                    "${frames.size} frames  •  ${fps} FPS",
+                    "${frames.size} frames • $fps FPS",
                     color = Color.LightGray,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -304,9 +314,11 @@ fun BluvaApp() {
                             .width(62.dp)
                             .clip(RoundedCornerShape(9.dp))
                             .background(
-                                if (selectedFrame == index)
+                                if (selectedFrame == index) {
                                     Color(0xFF294C70)
-                                else Color(0xFF263244)
+                                } else {
+                                    Color(0xFF263244)
+                                }
                             )
                             .clickable {
                                 isPlaying = false
@@ -324,19 +336,24 @@ fun BluvaApp() {
                         ) {
                             Canvas(Modifier.fillMaxSize()) {
                                 item.strokes.forEach { stroke ->
-                                    if (stroke.points.size >= 2) {
+                                    if (stroke.points.isNotEmpty()) {
                                         val path = Path().apply {
                                             moveTo(
                                                 stroke.points.first().x / 4,
                                                 stroke.points.first().y / 4
                                             )
+
                                             stroke.points.drop(1).forEach {
-                                                lineTo(it.x / 4, it.y / 4)
+                                                lineTo(
+                                                    it.x / 4,
+                                                    it.y / 4
+                                                )
                                             }
                                         }
+
                                         drawPath(
-                                            path,
-                                            stroke.color,
+                                            path = path,
+                                            color = stroke.color,
                                             style = Stroke(
                                                 width = stroke.width / 2
                                             )
@@ -374,13 +391,15 @@ fun BluvaApp() {
 
             Spacer(Modifier.height(12.dp))
 
-            // CONTROLES DE ANIMACIÓN
+            // REPRODUCCIÓN
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { isPlaying = !isPlaying },
+                    onClick = {
+                        isPlaying = !isPlaying
+                    },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accentColor
@@ -395,6 +414,8 @@ fun BluvaApp() {
                 OutlinedButton(
                     onClick = {
                         isPlaying = false
+                        currentPoints.clear()
+
                         frames.removeAt(selectedFrame)
 
                         if (frames.isEmpty()) {
@@ -433,7 +454,9 @@ fun BluvaApp() {
 
             Slider(
                 value = fps.toFloat(),
-                onValueChange = { fps = it.toInt() },
+                onValueChange = {
+                    fps = it.toInt().coerceIn(1, 24)
+                },
                 valueRange = 1f..24f,
                 steps = 22
             )
@@ -445,16 +468,19 @@ fun BluvaApp() {
 fun ToolButton(
     text: String,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         contentPadding = PaddingValues(4.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (selected)
+            containerColor = if (selected) {
                 Color(0xFF315D86)
-            else Color(0xFF263244)
+            } else {
+                Color(0xFF263244)
+            }
         )
     ) {
         Text(text)
