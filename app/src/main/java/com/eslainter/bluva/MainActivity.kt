@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -17,13 +18,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +39,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,9 +51,10 @@ class MainActivity : ComponentActivity() {
 
 private val bg = Color(0xFF10151E)
 private val panel = Color(0xFF1A2330)
-private val panel2 = Color(0xFF222E3D)
+private val panel2 = Color(0xFF263445)
 private val accent = Color(0xFF83BDF2)
-private val textMain = Color(0xFFE8F0F8)
+private val mainText = Color(0xFFE8F0F8)
+
 private val palette = listOf(
     0xFF202020.toInt(),
     0xFF2585D1.toInt(),
@@ -55,15 +62,20 @@ private val palette = listOf(
     0xFF42A875.toInt(),
     0xFFFFB347.toInt(),
     0xFF9B72CF.toInt(),
+    0xFF15AABF.toInt(),
     0xFFFFFFFF.toInt()
 )
 
-data class DrawingPoint(val x: Float, val y: Float)
+data class DrawingPoint(
+    val x: Float,
+    val y: Float
+)
 
 data class DrawingStroke(
     val points: List<DrawingPoint>,
     val color: Int,
-    val width: Float
+    val width: Float,
+    val type: String = "freehand"
 )
 
 data class AnimationFrame(
@@ -78,16 +90,36 @@ data class AnimationProject(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
-object ProjectStorage {
-    private fun folder(context: android.content.Context) =
-        File(context.filesDir, "bluva_projects").apply { mkdirs() }
+private fun Color.toArgbCompat(): Int {
+    return android.graphics.Color.argb(
+        (alpha * 255).toInt(),
+        (red * 255).toInt(),
+        (green * 255).toInt(),
+        (blue * 255).toInt()
+    )
+}
 
-    fun save(context: android.content.Context, project: AnimationProject) {
+// --------------------------------------------------
+// ALMACENAMIENTO
+// --------------------------------------------------
+
+object ProjectStorage {
+
+    private fun folder(context: android.content.Context) =
+        File(context.filesDir, "bluva_projects").apply {
+            mkdirs()
+        }
+
+    fun save(
+        context: android.content.Context,
+        project: AnimationProject
+    ) {
         val json = JSONObject().apply {
             put("id", project.id)
             put("name", project.name)
             put("fps", project.fps)
             put("updatedAt", project.updatedAt)
+
             put("frames", JSONArray().apply {
                 project.frames.forEach { frame ->
                     put(JSONObject().apply {
@@ -96,6 +128,8 @@ object ProjectStorage {
                                 put(JSONObject().apply {
                                     put("color", stroke.color)
                                     put("width", stroke.width)
+                                    put("type", stroke.type)
+
                                     put("points", JSONArray().apply {
                                         stroke.points.forEach { point ->
                                             put(JSONObject().apply {
@@ -111,47 +145,69 @@ object ProjectStorage {
                 }
             })
         }
-        File(folder(context), "${project.id}.json").writeText(json.toString())
+
+        File(folder(context), "${project.id}.json")
+            .writeText(json.toString())
     }
 
-    fun loadAll(context: android.content.Context): List<AnimationProject> {
+    fun loadAll(
+        context: android.content.Context
+    ): List<AnimationProject> {
+
         return folder(context).listFiles()
             ?.filter { it.extension == "json" }
             ?.mapNotNull { file ->
                 try {
                     val json = JSONObject(file.readText())
-                    val framesJson = json.optJSONArray("frames") ?: JSONArray()
+                    val frameArray =
+                        json.optJSONArray("frames") ?: JSONArray()
+
                     val frames = mutableListOf<AnimationFrame>()
 
-                    for (i in 0 until framesJson.length()) {
-                        val strokesJson = framesJson.getJSONObject(i)
-                            .optJSONArray("strokes") ?: JSONArray()
+                    for (i in 0 until frameArray.length()) {
+                        val frameJson = frameArray.getJSONObject(i)
+                        val strokeArray =
+                            frameJson.optJSONArray("strokes") ?: JSONArray()
+
                         val strokes = mutableListOf<DrawingStroke>()
 
-                        for (j in 0 until strokesJson.length()) {
-                            val strokeJson = strokesJson.getJSONObject(j)
-                            val pointsJson = strokeJson.optJSONArray("points")
-                                ?: JSONArray()
+                        for (j in 0 until strokeArray.length()) {
+                            val strokeJson = strokeArray.getJSONObject(j)
+                            val pointArray =
+                                strokeJson.optJSONArray("points") ?: JSONArray()
+
                             val points = mutableListOf<DrawingPoint>()
 
-                            for (k in 0 until pointsJson.length()) {
-                                val p = pointsJson.getJSONObject(k)
+                            for (k in 0 until pointArray.length()) {
+                                val point = pointArray.getJSONObject(k)
+
                                 points.add(
                                     DrawingPoint(
-                                        p.optDouble("x").toFloat(),
-                                        p.optDouble("y").toFloat()
+                                        point.optDouble("x").toFloat(),
+                                        point.optDouble("y").toFloat()
                                     )
                                 )
                             }
 
                             strokes.add(
                                 DrawingStroke(
-                                    points,
-                                    strokeJson.optInt("color", 0xFF2585D1.toInt()),
-                                    strokeJson.optDouble("width", 5.0).toFloat()
+                                    points = points,
+                                    color = strokeJson.optInt(
+                                        "color",
+                                        0xFF2585D1.toInt()
+                                    ),
+                                    width = strokeJson.optDouble(
+                                        "width",
+                                        5.0
+                                    ).toFloat(),
+                                    type = strokeJson.optString(
+                                        "type",
+                                        "freehand"
+                                    )
                                 )
                             )
                         }
+
                         frames.add(AnimationFrame(strokes))
                     }
 
@@ -159,67 +215,111 @@ object ProjectStorage {
                         id = json.getString("id"),
                         name = json.optString("name", "Proyecto"),
                         fps = json.optInt("fps", 12),
-                        frames = frames.ifEmpty { listOf(AnimationFrame()) },
+                        frames = frames.ifEmpty {
+                            listOf(AnimationFrame())
+                        },
                         updatedAt = json.optLong("updatedAt")
                     )
+
                 } catch (_: Exception) {
                     null
                 }
             } ?: emptyList()
     }
 
-    fun delete(context: android.content.Context, project: AnimationProject) {
+    fun delete(
+        context: android.content.Context,
+        project: AnimationProject
+    ) {
         File(folder(context), "${project.id}.json").delete()
     }
 }
 
+// --------------------------------------------------
+// APLICACIÓN
+// --------------------------------------------------
+
 @Composable
 fun BluvaApp() {
+
     val context = LocalContext.current
+
     val projects = remember {
         mutableStateListOf<AnimationProject>().apply {
             addAll(ProjectStorage.loadAll(context))
         }
     }
-    var active by remember { mutableStateOf<AnimationProject?>(null) }
 
-    fun save(project: AnimationProject) {
-        val updated = project.copy(updatedAt = System.currentTimeMillis())
+    var activeProject by remember {
+        mutableStateOf<AnimationProject?>(null)
+    }
+
+    fun saveProject(project: AnimationProject) {
+        val updated = project.copy(
+            updatedAt = System.currentTimeMillis()
+        )
+
         ProjectStorage.save(context, updated)
-        val index = projects.indexOfFirst { it.id == updated.id }
-        if (index >= 0) projects[index] = updated else projects.add(updated)
-        active = updated
+
+        val index = projects.indexOfFirst {
+            it.id == updated.id
+        }
+
+        if (index >= 0) {
+            projects[index] = updated
+        } else {
+            projects.add(updated)
+        }
+
+        activeProject = updated
     }
 
     MaterialTheme {
-        Surface(Modifier.fillMaxSize(), color = bg) {
-            if (active == null) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = bg
+        ) {
+            if (activeProject == null) {
+
                 ProjectHome(
                     projects = projects,
                     onCreate = { name ->
-                        save(
+                        saveProject(
                             AnimationProject(
-                                UUID.randomUUID().toString(),
-                                name
+                                id = UUID.randomUUID().toString(),
+                                name = name
                             )
                         )
                     },
-                    onOpen = { active = it },
+                    onOpen = {
+                        activeProject = it
+                    },
                     onDelete = {
                         ProjectStorage.delete(context, it)
                         projects.remove(it)
                     }
                 )
+
             } else {
+
                 AnimationEditor(
-                    project = active!!,
-                    onChange = { save(it) },
-                    onBack = { active = null }
+                    project = activeProject!!,
+                    onChange = { saveProject(it) },
+                    onBack = {
+                        activeProject?.let {
+                            ProjectStorage.save(context, it)
+                        }
+                        activeProject = null
+                    }
                 )
             }
         }
     }
 }
+
+// --------------------------------------------------
+// PROYECTOS
+// --------------------------------------------------
 
 @Composable
 fun ProjectHome(
@@ -230,39 +330,80 @@ fun ProjectHome(
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    var deleteTarget by remember { mutableStateOf<AnimationProject?>(null) }
+    var deleteTarget by remember {
+        mutableStateOf<AnimationProject?>(null)
+    }
 
-    Column(Modifier.fillMaxSize().padding(22.dp)) {
+    Column(
+        Modifier.fillMaxSize().padding(22.dp)
+    ) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("BLUVA", color = accent, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                Text("2D ANIMATION STUDIO  •  0.0.3", color = Color.Gray, fontSize = 11.sp)
+                Text(
+                    "BLUVA",
+                    color = accent,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "2D ANIMATION STUDIO  •  0.0.4",
+                    color = Color.Gray,
+                    fontSize = 11.sp
+                )
             }
+
             Button(
                 onClick = { showCreate = true },
-                colors = ButtonDefaults.buttonColors(containerColor = accent),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent
+                )
             ) {
-                Text("+ Nuevo proyecto", color = bg)
+                Text("+ Nuevo", color = bg)
             }
         }
 
         Spacer(Modifier.height(28.dp))
-        Text("Mis proyectos", color = textMain, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-        Text("${projects.size} proyectos", color = Color.Gray, fontSize = 12.sp)
+
+        Text(
+            "Mis proyectos",
+            color = mainText,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        Text(
+            "${projects.size} proyectos",
+            color = Color.Gray,
+            fontSize = 12.sp
+        )
+
         Spacer(Modifier.height(16.dp))
 
         if (projects.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                    Text("Todavía no hay proyectos", color = textMain, fontSize = 17.sp)
-                    Text("Crea uno para comenzar a animar.", color = Color.Gray)
+
+            Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "Todavía no hay proyectos",
+                        color = mainText,
+                        fontSize = 17.sp
+                    )
+                    Text(
+                        "Crea uno para comenzar a animar.",
+                        color = Color.Gray
+                    )
                 }
             }
+
         } else {
+
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 220.dp),
                 modifier = Modifier.fillMaxSize(),
@@ -271,32 +412,50 @@ fun ProjectHome(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(projects, key = { it.id }) { project ->
+
                     Column(
                         Modifier
                             .clip(RoundedCornerShape(12.dp))
                             .background(panel)
                             .clickable { onOpen(project) }
-                            .padding(15.dp)
+                            .padding(14.dp)
                     ) {
                         Box(
                             Modifier
                                 .fillMaxWidth()
                                 .height(90.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF303C4B)),
-                            contentAlignment = androidx.compose.ui.Alignment.Center
+                                .background(panel2),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text("BLUVA", color = Color(0xFF8297AC), fontSize = 22.sp)
+                            Text(
+                                "BLUVA",
+                                color = accent,
+                                fontSize = 22.sp
+                            )
                         }
+
                         Spacer(Modifier.height(10.dp))
-                        Text(project.name, color = textMain, fontWeight = FontWeight.SemiBold)
+
                         Text(
-                            "${project.frames.size} fotogramas  •  ${project.fps} FPS",
+                            project.name,
+                            color = mainText,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Text(
+                            "${project.frames.size} fotogramas • ${project.fps} FPS",
                             color = Color.Gray,
                             fontSize = 12.sp
                         )
-                        TextButton(onClick = { deleteTarget = project }) {
-                            Text("Eliminar", color = Color(0xFFFF8585))
+
+                        TextButton(
+                            onClick = { deleteTarget = project }
+                        ) {
+                            Text(
+                                "Eliminar",
+                                color = Color(0xFFFF8585)
+                            )
                         }
                     }
                 }
@@ -317,16 +476,22 @@ fun ProjectHome(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (name.isNotBlank()) {
-                        onCreate(name.trim())
-                        name = ""
-                        showCreate = false
+                TextButton(
+                    onClick = {
+                        if (name.isNotBlank()) {
+                            onCreate(name.trim())
+                            name = ""
+                            showCreate = false
+                        }
                     }
-                }) { Text("Crear") }
+                ) {
+                    Text("Crear")
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showCreate = false }) { Text("Cancelar") }
+                TextButton(onClick = { showCreate = false }) {
+                    Text("Cancelar")
+                }
             }
         )
     }
@@ -337,563 +502,157 @@ fun ProjectHome(
             title = { Text("Eliminar proyecto") },
             text = { Text("¿Eliminar ${target.name}?") },
             confirmButton = {
-                TextButton(onClick = {
-                    onDelete(target)
-                    deleteTarget = null
-                }) { Text("Eliminar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") }
-            }
-        )
-    }
-}
-
-@Composable
-fun AnimationEditor(
-    project: AnimationProject,
-    onChange: (AnimationProject) -> Unit,
-    onBack: () -> Unit
-) {
-    var selectedFrame by remember(project.id) { mutableIntStateOf(0) }
-    var selectedTool by remember(project.id) { mutableStateOf("Lápiz") }
-    var brushSize by remember(project.id) { mutableFloatStateOf(5f) }
-    var selectedColor by remember(project.id) { mutableIntStateOf(palette[1]) }
-    var onionSkin by remember(project.id) { mutableStateOf(true) }
-    var playing by remember(project.id) { mutableStateOf(false) }
-    var showFps by remember { mutableStateOf(false) }
-    val currentPoints = remember(project.id) { mutableStateListOf<DrawingPoint>() }
-
-    val frame = project.frames.getOrElse(selectedFrame) { AnimationFrame() }
-    val previous = project.frames.getOrNull(selectedFrame - 1)
-    val next = project.frames.getOrNull(selectedFrame + 1)
-
-    LaunchedEffect(playing, project.fps, project.frames.size) {
-        while (playing && project.frames.isNotEmpty()) {
-            delay(1000L / project.fps.coerceIn(1, 60))
-            selectedFrame = (selectedFrame + 1) % project.frames.size
-        }
-    }
-
-    fun updateFrame(newFrame: AnimationFrame) {
-        val list = project.frames.toMutableList()
-        list[selectedFrame] = newFrame
-        onChange(project.copy(frames = list))
-    }
-
-    fun addFrame(duplicate: Boolean) {
-        playing = false
-        val list = project.frames.toMutableList()
-        val newFrame = if (duplicate) frame.copy() else AnimationFrame()
-        list.add(selectedFrame + 1, newFrame)
-        onChange(project.copy(frames = list))
-        selectedFrame++
-    }
-
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val tabletLayout = maxWidth >= 720.dp
-
-        if (tabletLayout) {
-            Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolRail(
-                    selectedTool = selectedTool,
-                    onTool = { selectedTool = it },
-                    onUndo = {
-                        if (frame.strokes.isNotEmpty()) {
-                            updateFrame(frame.copy(strokes = frame.strokes.dropLast(1)))
-                        }
+                TextButton(
+                    onClick = {
+                        onDelete(target)
+                        deleteTarget = null
                     }
-                )
-
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    EditorTopBar(project, onBack, onFps = { showFps = true })
-                    DrawingCanvas(
-                        modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp),
-                        frame = frame,
-                        previous = previous,
-                        next = next,
-                        onion = onionSkin,
-                        tool = selectedTool,
-                        color = selectedColor,
-                        size = brushSize,
-                        currentPoints = currentPoints,
-                        onCommit = { updateFrame(frame.copy(strokes = frame.strokes + it)) }
-                    )
-                    Timeline(
-                        project = project,
-                        selected = selectedFrame,
-                        onSelect = {
-                            playing = false
-                            selectedFrame = it
-                        },
-                        onAdd = { addFrame(false) },
-                        onDuplicate = { addFrame(true) },
-                        onDelete = {
-                            if (project.frames.size > 1) {
-                                playing = false
-                                val list = project.frames.toMutableList()
-                                list.removeAt(selectedFrame)
-                                onChange(project.copy(frames = list))
-                                selectedFrame = selectedFrame.coerceAtMost(list.lastIndex)
-                            }
-                        }
-                    )
-                }
-
-                PropertiesPanel(
-                    color = selectedColor,
-                    onColor = { selectedColor = it },
-                    size = brushSize,
-                    onSize = { brushSize = it },
-                    onion = onionSkin,
-                    onOnion = { onionSkin = it },
-                    fps = project.fps,
-                    onFps = { showFps = true },
-                    playing = playing,
-                    onPlay = { playing = !playing },
-                    onPrevious = { selectedFrame = (selectedFrame - 1).coerceAtLeast(0) },
-                    onNext = { selectedFrame = (selectedFrame + 1).coerceAtMost(project.frames.lastIndex) }
-                )
-            }
-        } else {
-            Column(Modifier.fillMaxSize().padding(8.dp)) {
-                EditorTopBar(project, onBack, onFps = { showFps = true })
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    listOf("Lápiz", "Pincel", "Marcador", "Borrador").forEach {
-                        ToolButton(it, selectedTool == it) { selectedTool = it }
-                    }
-                    ToolButton("Deshacer", false) {
-                        if (frame.strokes.isNotEmpty()) {
-                            updateFrame(frame.copy(strokes = frame.strokes.dropLast(1)))
-                        }
-                    }
+                    Text("Eliminar")
                 }
-                DrawingCanvas(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp),
-                    frame = frame,
-                    previous = previous,
-                    next = next,
-                    onion = onionSkin,
-                    tool = selectedTool,
-                    color = selectedColor,
-                    size = brushSize,
-                    currentPoints = currentPoints,
-                    onCommit = { updateFrame(frame.copy(strokes = frame.strokes + it)) }
-                )
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Tamaño", color = textMain, fontSize = 12.sp)
-                    Slider(
-                        value = brushSize,
-                        onValueChange = { brushSize = it },
-                        valueRange = 1f..35f,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text("${brushSize.toInt()}", color = accent)
-                }
-                ColorPalette(selectedColor, onColor = { selectedColor = it })
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Onion skin", color = textMain, fontSize = 12.sp)
-                    Switch(checked = onionSkin, onCheckedChange = { onionSkin = it })
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { showFps = true }) { Text("${project.fps} FPS") }
-                    TextButton(onClick = { playing = !playing }) {
-                        Text(if (playing) "Pausar" else "Reproducir")
-                    }
-                }
-                Timeline(
-                    project = project,
-                    selected = selectedFrame,
-                    onSelect = {
-                        playing = false
-                        selectedFrame = it
-                    },
-                    onAdd = { addFrame(false) },
-                    onDuplicate = { addFrame(true) },
-                    onDelete = {
-                        if (project.frames.size > 1) {
-                            playing = false
-                            val list = project.frames.toMutableList()
-                            list.removeAt(selectedFrame)
-                            onChange(project.copy(frames = list))
-                            selectedFrame = selectedFrame.coerceAtMost(list.lastIndex)
-                        }
-                    }
-                )
-            }
-        }
-    }
-
-    if (showFps) {
-        var fpsValue by remember(project.fps) { mutableFloatStateOf(project.fps.toFloat()) }
-        AlertDialog(
-            onDismissRequest = { showFps = false },
-            title = { Text("Velocidad de animación") },
-            text = {
-                Column {
-                    Text("${fpsValue.toInt()} FPS")
-                    Slider(
-                        value = fpsValue,
-                        onValueChange = { fpsValue = it },
-                        valueRange = 1f..60f,
-                        steps = 58
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    onChange(project.copy(fps = fpsValue.toInt().coerceIn(1, 60)))
-                    showFps = false
-                }) { Text("Aplicar") }
             },
             dismissButton = {
-                TextButton(onClick = { showFps = false }) { Text("Cancelar") }
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text("Cancelar")
+                }
             }
         )
     }
 }
 
-@Composable
-fun EditorTopBar(project: AnimationProject, onBack: () -> Unit, onFps: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(42.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-    ) {
-        TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 8.dp)) {
-            Text("← Proyectos")
+// --------------------------------------------------
+// HISTORIAL DE ACCIONES
+// --------------------------------------------------
+
+private class EditHistory {
+    val undo = mutableStateListOf<AnimationProject>()
+    val redo = mutableStateListOf<AnimationProject>()
+
+    fun record(project: AnimationProject) {
+        undo.add(project)
+
+        if (undo.size > 60) {
+            undo.removeAt(0)
         }
-        Text(project.name, color = textMain, fontWeight = FontWeight.SemiBold)
-        TextButton(onClick = onFps, contentPadding = PaddingValues(horizontal = 8.dp)) {
-            Text("${project.fps} FPS", color = accent)
-        }
+
+        redo.clear()
+    }
+
+    fun undo(current: AnimationProject): AnimationProject? {
+        if (undo.isEmpty()) return null
+
+        redo.add(current)
+        return undo.removeAt(undo.lastIndex)
+    }
+
+    fun redo(current: AnimationProject): AnimationProject? {
+        if (redo.isEmpty()) return null
+
+        undo.add(current)
+        return redo.removeAt(redo.lastIndex)
     }
 }
 
-@Composable
-fun ToolRail(
-    selectedTool: String,
-    onTool: (String) -> Unit,
-    onUndo: () -> Unit
+// --------------------------------------------------
+// HERRAMIENTAS GEOMÉTRICAS
+// --------------------------------------------------
+
+private fun DrawScope.drawAnimationStroke(
+    stroke: DrawingStroke,
+    tint: Color? = null
 ) {
-    Column(
-        Modifier.width(62.dp).fillMaxHeight()
-            .clip(RoundedCornerShape(10.dp))
-            .background(panel)
-            .padding(5.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        listOf("Lápiz", "Pincel", "Marcador", "Borrador").forEach {
-            ToolButton(it, selectedTool == it) { onTool(it) }
+    if (stroke.points.isEmpty()) return
+
+    val color = tint ?: Color(stroke.color)
+    val width = stroke.width.coerceAtLeast(1f)
+    val first = stroke.points.first()
+    val last = stroke.points.last()
+
+    when (stroke.type) {
+
+        "line" -> {
+            drawLine(
+                color,
+                Offset(first.x, first.y),
+                Offset(last.x, last.y),
+                width,
+                cap = StrokeCap.Round
+            )
         }
-        Divider(color = panel2)
-        ToolButton("Deshacer", false, onUndo)
-    }
-}
 
-@Composable
-fun ToolButton(name: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(7.dp))
-            .background(if (selected) Color(0xFF315D86) else panel2)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 9.dp),
-        contentAlignment = androidx.compose.ui.Alignment.Center
-    ) {
-        Text(
-            name,
-            color = if (selected) Color.White else textMain,
-            fontSize = 11.sp,
-            maxLines = 1
-        )
-    }
-}
+        "rect" -> {
+            drawRect(
+                color = color,
+                topLeft = Offset(
+                    minOf(first.x, last.x),
+                    minOf(first.y, last.y)
+                ),
+                size = Size(
+                    abs(last.x - first.x),
+                    abs(last.y - first.y)
+                ),
+                style = Stroke(width)
+            )
+        }
 
-@Composable
-fun DrawingCanvas(
-    modifier: Modifier,
-    frame: AnimationFrame,
-    previous: AnimationFrame?,
-    next: AnimationFrame?,
-    onion: Boolean,
-    tool: String,
-    color: Int,
-    size: Float,
-    currentPoints: MutableList<DrawingPoint>,
-    onCommit: (DrawingStroke) -> Unit
-) {
-    Canvas(
-        modifier.clip(RoundedCornerShape(7.dp))
-            .background(Color.White)
-            .pointerInput(tool, color, size) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        currentPoints.clear()
-                        currentPoints.add(DrawingPoint(offset.x, offset.y))
-                    },
-                    onDrag = { change, _ ->
-                        currentPoints.add(
-                            DrawingPoint(change.position.x, change.position.y)
-                        )
-                        change.consume()
-                    },
-                    onDragEnd = {
-                        if (currentPoints.isNotEmpty()) {
-                            val strokeColor = if (tool == "Borrador") {
-                                Color.White.toArgbCompat()
-                            } else {
-                                Color(color).copy(
-                                    alpha = if (tool == "Marcador") 0.45f else 1f
-                                ).toArgbCompat()
-                            }
-                            val strokeWidth = when (tool) {
-                                "Borrador" -> size * 3f
-                                "Pincel" -> size * 1.8f
-                                "Marcador" -> size * 2.5f
-                                else -> size
-                            }
-                            onCommit(
-                                DrawingStroke(
-                                    currentPoints.toList(),
-                                    strokeColor,
-                                    strokeWidth
-                                )
-                            )
-                        }
-                        currentPoints.clear()
-                    },
-                    onDragCancel = { currentPoints.clear() }
-                )
-            }
-    ) {
-        fun drawOne(stroke: DrawingStroke, tint: Color? = null) {
-            if (stroke.points.isEmpty()) return
-            val paint = tint ?: Color(stroke.color)
+        "ellipse" -> {
+            drawOval(
+                color = color,
+                topLeft = Offset(
+                    minOf(first.x, last.x),
+                    minOf(first.y, last.y)
+                ),
+                size = Size(
+                    abs(last.x - first.x),
+                    abs(last.y - first.y)
+                ),
+                style = Stroke(width)
+            )
+        }
+
+        else -> {
             if (stroke.points.size == 1) {
                 drawCircle(
-                    paint,
-                    stroke.width / 2,
-                    Offset(stroke.points[0].x, stroke.points[0].y)
+                    color,
+                    width / 2,
+                    Offset(first.x, first.y)
                 )
             } else {
                 val path = Path().apply {
-                    moveTo(stroke.points.first().x, stroke.points.first().y)
-                    stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
+                    moveTo(first.x, first.y)
+
+                    stroke.points.drop(1).forEach {
+                        lineTo(it.x, it.y)
+                    }
                 }
+
                 drawPath(
                     path,
-                    paint,
+                    color,
                     style = Stroke(
-                        width = stroke.width,
+                        width = width,
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round
                     )
                 )
             }
         }
-
-        if (onion) {
-            previous?.strokes?.forEach {
-                drawOne(it, Color(0x66F05B70))
-            }
-            next?.strokes?.forEach {
-                drawOne(it, Color(0x6654B98A))
-            }
-        }
-
-        frame.strokes.forEach { drawOne(it) }
-
-        if (currentPoints.isNotEmpty()) {
-            drawOne(
-                DrawingStroke(
-                    currentPoints.toList(),
-                    if (tool == "Borrador") Color.White.toArgbCompat()
-                    else color,
-                    size
-                )
-            )
-        }
     }
 }
 
-private fun Color.toArgbCompat(): Int {
-    return android.graphics.Color.argb(
-        (alpha * 255).toInt(),
-        (red * 255).toInt(),
-        (green * 255).toInt(),
-        (blue * 255).toInt()
-    )
+// --------------------------------------------------
+// BORRADO REAL
+// --------------------------------------------------
+
+private fun distance(
+    a: DrawingPoint,
+    b: DrawingPoint
+): Float {
+    val dx = a.x - b.x
+    val dy = a.y - b.y
+    return sqrt(dx * dx + dy * dy)
 }
 
-@Composable
-fun ColorPalette(selected: Int, onColor: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-    ) {
-        palette.forEach { color ->
-            Box(
-                Modifier
-                    .size(27.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(color))
-                    .clickable { onColor(color) }
-                    .padding(2.dp)
-            ) {
-                if (selected == color) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.Transparent)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun PropertiesPanel(
-    color: Int,
-    onColor: (Int) -> Unit,
-    size: Float,
-    onSize: (Float) -> Unit,
-    onion: Boolean,
-    onOnion: (Boolean) -> Unit,
-    fps: Int,
-    onFps: () -> Unit,
-    playing: Boolean,
-    onPlay: () -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit
-) {
-    Column(
-        Modifier.width(178.dp).fillMaxHeight()
-            .clip(RoundedCornerShape(10.dp))
-            .background(panel)
-            .padding(11.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text("PROPIEDADES", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text("Color", color = textMain, fontSize = 12.sp)
-        ColorPalette(color, onColor)
-        Divider(color = panel2)
-        Text("Tamaño: ${size.toInt()} px", color = textMain, fontSize = 12.sp)
-        Slider(value = size, onValueChange = onSize, valueRange = 1f..35f)
-        Divider(color = panel2)
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("Onion skin", color = textMain, fontSize = 11.sp)
-            Spacer(Modifier.weight(1f))
-            Switch(checked = onion, onCheckedChange = onOnion)
-        }
-        Divider(color = panel2)
-        TextButton(onClick = onFps) { Text("$fps FPS") }
-        Button(
-            onClick = onPlay,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = accent)
-        ) {
-            Text(if (playing) "Pausar" else "Reproducir", color = bg)
-        }
-        OutlinedButton(onClick = onPrevious, modifier = Modifier.fillMaxWidth()) {
-            Text("Anterior")
-        }
-        OutlinedButton(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
-            Text("Siguiente")
-        }
-    }
-}
-
-@Composable
-fun Timeline(
-    project: AnimationProject,
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    onAdd: () -> Unit,
-    onDuplicate: () -> Unit,
-    onDelete: () -> Unit
-) {
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(9.dp))
-            .background(panel)
-            .padding(8.dp)
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            Text("TIMELINE", color = textMain, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onAdd, contentPadding = PaddingValues(5.dp)) {
-                    Text("+ Frame")
-                }
-                TextButton(onClick = onDuplicate, contentPadding = PaddingValues(5.dp)) {
-                    Text("Duplicar")
-                }
-                TextButton(onClick = onDelete, contentPadding = PaddingValues(5.dp)) {
-                    Text("Eliminar", color = Color(0xFFFF8585))
-                }
-            }
-        }
-
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            project.frames.forEachIndexed { index, frame ->
-                Column(
-                    Modifier.width(66.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (selected == index) Color(0xFF315D86) else panel2)
-                        .clickable { onSelect(index) }
-                        .padding(5.dp)
-                ) {
-                    Canvas(
-                        Modifier.fillMaxWidth().height(42.dp)
-                            .background(Color.White)
-                    ) {
-                        val allPoints = frame.strokes.flatMap { it.points }
-                        val maxX = (allPoints.maxOfOrNull { it.x } ?: 1f).coerceAtLeast(1f)
-                        val maxY = (allPoints.maxOfOrNull { it.y } ?: 1f).coerceAtLeast(1f)
-                        val sx = size.width / maxX
-                        val sy = size.height / maxY
-
-                        frame.strokes.forEach { stroke ->
-                            if (stroke.points.isNotEmpty()) {
-                                val path = Path().apply {
-                                    moveTo(
-                                        stroke.points.first().x * sx,
-                                        stroke.points.first().y * sy
-                                    )
-                                    stroke.points.drop(1).forEach {
-                                        lineTo(it.x * sx, it.y * sy)
-                                    }
-                                }
-                                drawPath(
-                                    path,
-                                    Color(stroke.color),
-                                    style = Stroke(
-                                        width = (stroke.width * sx).coerceAtLeast(1f),
-                                        cap = StrokeCap.Round,
-                                        join = StrokeJoin.Round
-                                    )
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        "${index + 1}",
-                        color = Color.White,
-                        fontSize = 10.sp
-                    )
-                }
-            }
-        }
-    }
-}
+private fun distanceToSegment(
+    p: DrawingPoint,
+ 
