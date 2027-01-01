@@ -1,12 +1,5 @@
 package com.eslainter.bluva.ui
 
-import com.eslainter.bluva.*
-import com.eslainter.bluva.data.*
-
-import com.eslainter.bluva.data.AnimationProject
-import com.eslainter.bluva.ui.accent
-import com.eslainter.bluva.ui.textMain
-
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.eslainter.bluva.data.AnimationProject
 
 @Composable
 fun ProjectHome(
@@ -45,205 +39,190 @@ fun ProjectHome(
     var selectedSection by remember { mutableStateOf("Inicio") }
     var deleteTarget by remember { mutableStateOf<AnimationProject?>(null) }
 
-    val filtered = projects.filter {
-        it.name.contains(query, ignoreCase = true)
-    }
-    val featured = filtered.firstOrNull()
-    val visibleProjects = if (selectedSection == "Inicio") filtered.drop(1) else filtered
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF0D121B))) {
+        val compact = maxWidth < 620.dp
+        val navWidth = if (compact) 104.dp else 154.dp
+        val contentPadding = if (compact) 10.dp else 16.dp
+        val filtered = projects.filter { it.name.contains(query, ignoreCase = true) }
+            .sortedByDescending { it.updatedAt }
+        val featured = filtered.firstOrNull()
 
-    Row(
-        Modifier.fillMaxSize().background(Color(0xFF0D121B))
-    ) {
-        Column(
-            Modifier.width(190.dp).fillMaxHeight()
-                .background(Color(0xFF121B28))
-                .padding(horizontal = 14.dp, vertical = 22.dp)
-        ) {
-            Text("BLUVA", color = accent, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-            Text("ANIMATION STUDIO", color = Color(0xFF78899D), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(34.dp))
-            Text("WORKSPACE", color = Color(0xFF63758A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-            listOf("Inicio", "Biblioteca", "Proyectos", "Preferencias").forEach { section ->
-                val active = selectedSection == section
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                        .background(if (active) Color(0xFF20364D) else Color.Transparent)
-                        .clickable { selectedSection = section }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) {
-                    Text(
-                        section,
-                        color = if (active) accent else Color(0xFFB4C0CE),
-                        fontSize = 13.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1A2736)).padding(12.dp)
+        Row(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.width(navWidth).fillMaxHeight()
+                    .background(Color(0xFF121B28))
+                    .padding(horizontal = if (compact) 7.dp else 11.dp, vertical = 14.dp)
             ) {
-                Column {
-                    Text("BLUVA 0.0.6", color = Color(0xFF9CB1C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("2D animation workspace", color = Color(0xFF65788D), fontSize = 9.sp)
-                }
-            }
-        }
-
-        Column(
-            Modifier.weight(1f).fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(
-                        when (selectedSection) {
-                            "Biblioteca" -> "Biblioteca"
-                            "Proyectos" -> "Tus proyectos"
-                            "Preferencias" -> "Preferencias"
-                            else -> "Tu espacio creativo"
-                        },
-                        color = Color(0xFFE8F0F8), fontSize = 24.sp, fontWeight = FontWeight.Bold
-                    )
-                    Text("Organiza tus ideas y continúa animando.", color = Color(0xFF8292A5), fontSize = 12.sp)
-                }
-                Button(
-                    onClick = { showCreate = true },
-                    shape = RoundedCornerShape(9.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent),
-                    contentPadding = PaddingValues(horizontal = 17.dp, vertical = 11.dp)
-                ) {
-                    Text("+ Nuevo proyecto", color = Color(0xFF101923), fontWeight = FontWeight.Bold)
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Buscar proyectos...", color = Color(0xFF708196)) },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color(0xFFE8F0F8),
-                    unfocusedTextColor = Color(0xFFE8F0F8),
-                    focusedBorderColor = accent,
-                    unfocusedBorderColor = Color(0xFF2A394A),
-                    cursorColor = accent
-                )
-            )
-
-            Spacer(Modifier.height(22.dp))
-            if (selectedSection == "Preferencias") {
-                Column(
-                    Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF172231)).padding(22.dp)
-                ) {
-                    Text("Preferencias generales", color = Color(0xFFE8F0F8), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Ajustes predeterminados para tus nuevos proyectos.", color = Color(0xFF91A1B4), fontSize = 13.sp)
-                    Spacer(Modifier.height(26.dp))
-                    Text("Velocidad predeterminada", color = Color(0xFFE8F0F8), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("$defaultFps FPS", color = accent, fontSize = 13.sp)
-                    Slider(
-                        value = defaultFps.toFloat(),
-                        onValueChange = {
-                            defaultFps = it.toInt().coerceIn(1, 60)
-                            context.getSharedPreferences("bluva_settings", Context.MODE_PRIVATE)
-                                .edit().putInt("default_fps", defaultFps).apply()
-                        },
-                        valueRange = 1f..60f,
-                        steps = 58
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text("Guardado", color = Color(0xFFE8F0F8), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Bluva guarda los cambios de dibujo automáticamente al confirmar cada trazo.", color = Color(0xFF91A1B4), fontSize = 12.sp)
-                    Spacer(Modifier.height(22.dp))
-                    OutlinedButton(onClick = {
-                        defaultFps = 12
-                        context.getSharedPreferences("bluva_settings", Context.MODE_PRIVATE)
-                            .edit().putInt("default_fps", 12).apply()
-                    }) {
-                        Text("Restablecer FPS")
-                    }
-                }
-            } else if (filtered.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                        Text(if (query.isBlank()) "Todavía no hay proyectos" else "No se encontraron proyectos", color = Color(0xFFE8F0F8), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(6.dp))
-                        Text("Crea un proyecto para comenzar a animar.", color = Color(0xFF8191A4), fontSize = 12.sp)
-                        Spacer(Modifier.height(14.dp))
-                        Button(onClick = { showCreate = true }, colors = ButtonDefaults.buttonColors(containerColor = accent)) {
-                            Text("Crear proyecto", color = Color(0xFF101923))
-                        }
-                    }
-                }
-            } else {
-                if (selectedSection == "Inicio" && featured != null && query.isBlank()) {
+                Text("BLUVA", color = accent, fontSize = if (compact) 20.sp else 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("ANIMATION", color = Color(0xFF78899D), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(22.dp))
+                listOf("Inicio", "Biblioteca", "Proyectos", "Preferencias").forEach { section ->
+                    val label = if (compact && section == "Preferencias") "Ajustes" else section
+                    val active = selectedSection == section
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                            .background(Color(0xFF172638)).clickable { onOpen(featured) }.padding(20.dp)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
+                            .background(if (active) Color(0xFF20364D) else Color.Transparent)
+                            .clickable { selectedSection = section }
+                            .padding(horizontal = 7.dp, vertical = if (compact) 9.dp else 10.dp)
                     ) {
-                        Text("CONTINUAR TRABAJANDO", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(10.dp))
-                        Text(featured.name, color = Color(0xFFF0F5FA), fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        Text("${featured.frames.size} fotogramas  •  ${featured.fps} FPS", color = Color(0xFF9AAABD), fontSize = 12.sp)
-                        Spacer(Modifier.height(15.dp))
-                        Text("Abrir proyecto  →", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            label,
+                            color = if (active) accent else Color(0xFFB4C0CE),
+                            fontSize = if (compact) 10.sp else 11.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
                     }
+                    Spacer(Modifier.height(3.dp))
                 }
+                Spacer(Modifier.weight(1f))
+                Text("0.0.8", color = Color(0xFF9CB1C7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("2D workspace", color = Color(0xFF65788D), fontSize = 8.sp)
+            }
 
-                Spacer(Modifier.height(18.dp))
+            Column(
+                Modifier.weight(1f).fillMaxHeight()
+                    .padding(horizontal = contentPadding, vertical = contentPadding)
+            ) {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(if (selectedSection == "Biblioteca") "Biblioteca de proyectos" else "Proyectos recientes", color = Color(0xFFE8F0F8), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("${filtered.size} proyectos", color = Color(0xFF8292A5), fontSize = 11.sp)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            when (selectedSection) {
+                                "Biblioteca" -> "Biblioteca"
+                                "Proyectos" -> "Proyectos"
+                                "Preferencias" -> "Preferencias"
+                                else -> "Tu espacio"
+                            },
+                            color = Color(0xFFE8F0F8),
+                            fontSize = if (compact) 17.sp else 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            if (compact) "Anima tus ideas." else "Organiza tus escenas y continúa animando.",
+                            color = Color(0xFF8292A5),
+                            fontSize = 9.sp
+                        )
+                    }
+                    Button(
+                        onClick = { showCreate = true },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = if (compact) 8.dp else 12.dp, vertical = 7.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent)
+                    ) {
+                        Text("+ Nuevo", color = Color(0xFF101923), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
+
                 Spacer(Modifier.height(12.dp))
-                val cards = if (selectedSection == "Inicio" && query.isBlank()) visibleProjects else filtered
-                if (cards.isEmpty()) {
-                    Text("Tu proyecto destacado aparece arriba.", color = Color(0xFF7F90A4), fontSize = 12.sp)
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                    placeholder = { Text("Buscar proyectos...", fontSize = 11.sp, color = Color(0xFF708196)) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color(0xFFE8F0F8),
+                        unfocusedTextColor = Color(0xFFE8F0F8),
+                        focusedBorderColor = accent,
+                        unfocusedBorderColor = Color(0xFF2A394A),
+                        cursorColor = accent
+                    )
+                )
+
+                Spacer(Modifier.height(13.dp))
+                if (selectedSection == "Preferencias") {
+                    Column(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
+                            .background(Color(0xFF172231)).padding(14.dp)
+                    ) {
+                        Text("Preferencias generales", color = Color(0xFFE8F0F8), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Valores predeterminados para proyectos nuevos.", color = Color(0xFF91A1B4), fontSize = 10.sp)
+                        Spacer(Modifier.height(18.dp))
+                        Text("FPS iniciales: $defaultFps", color = Color(0xFFE8F0F8), fontSize = 12.sp)
+                        Slider(
+                            value = defaultFps.toFloat(),
+                            onValueChange = {
+                                defaultFps = it.toInt().coerceIn(1, 60)
+                                context.getSharedPreferences("bluva_settings", Context.MODE_PRIVATE)
+                                    .edit().putInt("default_fps", defaultFps).apply()
+                            },
+                            valueRange = 1f..60f,
+                            steps = 58
+                        )
+                        Text("Este valor solo afecta proyectos nuevos. Cada proyecto conserva sus propios FPS.", color = Color(0xFF91A1B4), fontSize = 10.sp)
+                        Spacer(Modifier.height(14.dp))
+                        Text("Guardado automático", color = Color(0xFFE8F0F8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Los trazos se guardan al confirmar cada dibujo.", color = Color(0xFF91A1B4), fontSize = 10.sp)
+                    }
+                } else if (filtered.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            Text(if (query.isBlank()) "Todavía no hay proyectos" else "Sin resultados", color = Color(0xFFE8F0F8), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(5.dp))
+                            Text("Crea un proyecto para comenzar.", color = Color(0xFF8191A4), fontSize = 10.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = { showCreate = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                                Text("Crear proyecto", fontSize = 10.sp)
+                            }
+                        }
+                    }
                 } else {
+                    if (selectedSection == "Inicio" && query.isBlank() && featured != null) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFF172638)).clickable { onOpen(featured) }.padding(13.dp)
+                        ) {
+                            Text("CONTINUAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(5.dp))
+                            Text(featured.name, color = Color(0xFFF0F5FA), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("${featured.frames.size} fotogramas · ${featured.fps} FPS", color = Color(0xFF9AAABD), fontSize = 9.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Abrir proyecto  →", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(if (selectedSection == "Biblioteca") "Todos los proyectos" else "Proyectos recientes", color = Color(0xFFE8F0F8), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("${filtered.size}", color = Color(0xFF8292A5), fontSize = 9.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val cards = if (selectedSection == "Inicio" && query.isBlank()) filtered.drop(1) else filtered
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 190.dp),
+                        columns = GridCells.Adaptive(minSize = if (compact) 132.dp else 164.dp),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 22.dp),
-                        horizontalArrangement = Arrangement.spacedBy(13.dp),
-                        verticalArrangement = Arrangement.spacedBy(13.dp)
+                        contentPadding = PaddingValues(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(cards, key = { it.id }) { project ->
                             Column(
-                                Modifier.clip(RoundedCornerShape(12.dp))
+                                Modifier.clip(RoundedCornerShape(9.dp))
                                     .background(Color(0xFF172231))
-                                    .clickable { onOpen(project) }
-                                    .padding(11.dp)
+                                    .clickable { onOpen(project) }.padding(8.dp)
                             ) {
                                 Box(
-                                    Modifier.fillMaxWidth().height(105.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFF223449)),
+                                    Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp)
+                                        .clip(RoundedCornerShape(7.dp)).background(Color(0xFF223449)),
                                     contentAlignment = androidx.compose.ui.Alignment.Center
                                 ) {
-                                    Text("BLUVA", color = Color(0xFF6688A8), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("BLUVA", color = Color(0xFF6688A8), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                                 }
-                                Spacer(Modifier.height(11.dp))
-                                Text(project.name, color = Color(0xFFE8F0F8), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Spacer(Modifier.height(3.dp))
-                                Text("${project.frames.size} frames  •  ${project.fps} FPS", color = Color(0xFF8292A5), fontSize = 11.sp)
-                                TextButton(onClick = { deleteTarget = project }) {
-                                    Text("Eliminar", color = Color(0xFFFF9292), fontSize = 11.sp)
+                                Spacer(Modifier.height(7.dp))
+                                Text(project.name, color = Color(0xFFE8F0F8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text("${project.frames.size} frames · ${project.fps} FPS", color = Color(0xFF8292A5), fontSize = 8.sp)
+                                TextButton(onClick = { deleteTarget = project }, contentPadding = PaddingValues(0.dp)) {
+                                    Text("Eliminar", color = Color(0xFFFF9292), fontSize = 9.sp)
                                 }
                             }
                         }
