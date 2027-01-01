@@ -35,6 +35,7 @@ fun ProjectHome(
     var query by remember { mutableStateOf("") }
     var selectedSection by remember { mutableStateOf("Inicio") }
     var selectedAspect by remember { mutableStateOf("16:9") }
+    var customHex by remember { mutableStateOf("#83BDF2") }
     var deleteTarget by remember { mutableStateOf<AnimationProject?>(null) }
 
     val aspects = listOf(
@@ -157,7 +158,26 @@ fun ProjectHome(
                                 }
                             }
                         }
-                        Text("Los cambios se aplican inmediatamente y se conservan al cerrar la app.", color = Color.Gray, fontSize = 9.sp)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = customHex,
+                                onValueChange = { customHex = it.take(7) },
+                                modifier = Modifier.weight(1f),
+                                label = { Text("Color HEX", fontSize = 10.sp) },
+                                singleLine = true
+                            )
+                            TextButton(
+                                onClick = {
+                                    val value = customHex.trim().uppercase()
+                                    if (Regex("^#[0-9A-F]{6}$").matches(value)) onAccentName(value)
+                                }
+                            ) { Text("Aplicar") }
+                        }
+                        Text("Puedes elegir una paleta o introducir un color HEX. Los cambios se conservan al cerrar la app.", color = Color.Gray, fontSize = 9.sp)
                     }
                 } else {
                     OutlinedTextField(
