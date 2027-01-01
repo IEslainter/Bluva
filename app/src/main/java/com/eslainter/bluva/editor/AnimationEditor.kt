@@ -35,10 +35,20 @@ fun AnimationEditor(
     val undoStack = remember(project.id) { mutableStateListOf<List<DrawingStroke>>() }
     val redoStack = remember(project.id) { mutableStateListOf<List<DrawingStroke>>() }
 
-    val frames = project.frames.ifEmpty { listOf(AnimationFrame()) }
+    // Keep an immediate editor-side snapshot so rapid strokes never build on
+    // a stale project value while the parent composable is recomposing.
+    var liveProject by remember(project.id) { mutableStateOf(project) }
+    LaunchedEffect(project) { liveProject = project }
+
+    fun publishProject(updated: AnimationProject) {
+        liveProject = updated
+        onChange(updated)
+    }
+
+    val frames = liveProject.frames.ifEmpty { listOf(AnimationFrame()) }
     val frameIndex = selectedFrame.coerceIn(0, frames.lastIndex)
-    val safeLayers = remember(project.id, project.layers, project.frames.size, project.frames) {
-        val source = project.layers.ifEmpty {
+    val safeLayers = remember(liveProject.id, liveProject.layers, liveProject.frames.size, liveProject.frames) {
+        val source = liveProject.layers.ifEmpty {
             listOf(
                 AnimationLayer(
                     id = "layer_legacy",
@@ -96,32 +106,42 @@ fun AnimationEditor(
     }
 
     fun updateLayers(layers: List<AnimationLayer>) {
-        onChange(project.copy(layers = layers))
+        publishProject(liveProject.copy(layers = layers))
+    }
+
+    fun latestStrokes(): List<DrawingStroke> {
+        val layer = liveProject.layers.firstOrNull { it.id == selectedLayerId }
+            ?: liveProject.layers.firstOrNull()
+        return layer?.strokesByFrame?.getOrNull(frameIndex).orEmpty()
     }
 
     fun updateCurrentStrokes(strokes: List<DrawingStroke>) {
-        val updated = safeLayers.map { layer ->
-            if (layer.id == currentLayer.id) {
+        val source = liveProject.layers.ifEmpty { safeLayers }
+        val updated = source.map { layer ->
+            if (layer.id == selectedLayerId) {
                 val drawings = layer.strokesByFrame.toMutableList()
                 while (drawings.size <= frameIndex) drawings.add(emptyList())
-                drawings[frameIndex] = strokes
+                drawings[frameIndex] = strokes.toList()
                 layer.copy(strokesByFrame = drawings)
             } else layer
         }
-        updateLayers(updated)
+        publishProject(liveProject.copy(layers = updated))
     }
 
     fun commitStroke(stroke: DrawingStroke) {
-        if (currentLayer.locked) return
-        undoStack.add(currentStrokes)
+        val activeLayer = liveProject.layers.firstOrNull { it.id == selectedLayerId }
+            ?: currentLayer
+        if (activeLayer.locked) return
+        val existing = latestStrokes()
+        undoStack.add(existing)
         if (undoStack.size > 40) undoStack.removeAt(0)
         redoStack.clear()
-        updateCurrentStrokes(currentStrokes + stroke)
+        updateCurrentStrokes(existing + stroke)
     }
 
     fun undo() {
         if (undoStack.isNotEmpty()) {
-            redoStack.add(currentStrokes)
+            redoStack.add(latestStrokes())
             val previous = undoStack.removeAt(undoStack.lastIndex)
             updateCurrentStrokes(previous)
         }
@@ -129,7 +149,7 @@ fun AnimationEditor(
 
     fun redo() {
         if (redoStack.isNotEmpty()) {
-            undoStack.add(currentStrokes)
+            undoStack.add(latestStrokes())
             val next = redoStack.removeAt(redoStack.lastIndex)
             updateCurrentStrokes(next)
         }
@@ -147,7 +167,7 @@ fun AnimationEditor(
             drawings.add(insertAt, if (duplicate) existing.toList() else emptyList())
             layer.copy(strokesByFrame = drawings)
         }
-        onChange(project.copy(frames = newFrames, layers = newLayers))
+        publishProject(liveProject.copy(frames = newFrames, layers = newLayers))
         selectedFrame = insertAt
     }
 
@@ -168,7 +188,7 @@ fun AnimationEditor(
         val updatedFrames = frames.toMutableList()
         val current = updatedFrames[frameIndex]
         updatedFrames[frameIndex] = current.copy(exposure = (current.exposure + delta).coerceIn(1, 24))
-        onChange(project.copy(frames = updatedFrames))
+        publishProject(liveProject.copy(frames = updatedFrames))
     }
 
     fun addLayer() {
