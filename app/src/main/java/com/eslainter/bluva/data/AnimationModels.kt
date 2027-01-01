@@ -1,4 +1,6 @@
-package com.eslainter.bluva
+package com.eslainter.bluva.data
+
+import com.eslainter.bluva.*
 
 data class DrawingPoint(val x: Float, val y: Float)
 
