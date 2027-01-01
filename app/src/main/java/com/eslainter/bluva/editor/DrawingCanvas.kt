@@ -39,6 +39,7 @@ fun DrawingCanvas(
     tool: String,
     color: Int,
     brushSize: Float,
+    stabilizer: Int,
     cameraZoom: Float,
     cameraOffsetX: Float,
     cameraOffsetY: Float,
@@ -52,7 +53,7 @@ fun DrawingCanvas(
         modifier
             .clip(RoundedCornerShape(8.dp))
             .background(Color.White)
-            .pointerInput(tool, color, brushSize, frameIndex, selectedLayerId) {
+            .pointerInput(tool, color, brushSize, stabilizer, frameIndex, selectedLayerId) {
                 var drawingFrameIndex = frameIndex
                 var drawingLayerId = selectedLayerId
                 detectDragGestures(
@@ -68,12 +69,20 @@ fun DrawingCanvas(
                         )
                     },
                     onDrag = { change, _ ->
-                        currentPoints.add(
-                            DrawingPoint(
-                                (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
-                                (change.position.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            )
+                        val raw = DrawingPoint(
+                            (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                            (change.position.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                         )
+                        val previous = currentPoints.lastOrNull()
+                        if (previous == null || stabilizer <= 0) {
+                            currentPoints.add(raw)
+                        } else {
+                            val responsiveness = 1f - stabilizer.coerceIn(0, 100) / 100f * 0.88f
+                            currentPoints.add(DrawingPoint(
+                                previous.x + (raw.x - previous.x) * responsiveness,
+                                previous.y + (raw.y - previous.y) * responsiveness
+                            ))
+                        }
                         change.consume()
                     },
                     onDragEnd = {
