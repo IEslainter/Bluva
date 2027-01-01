@@ -77,9 +77,11 @@ internal fun RigCanvas(
                             val vertex = selected.mesh.vertices.firstOrNull { it.id == selectedVertexId }
                             if (vertex != null) {
                                 val radians = Math.toRadians(selected.transform.rotation.toDouble())
-                                val dx = (dragAmount.x * kotlin.math.cos(radians) + dragAmount.y * kotlin.math.sin(radians)) /
+                                val cosine = kotlin.math.cos(radians).toFloat()
+                                val sine = kotlin.math.sin(radians).toFloat()
+                                val dx = (dragAmount.x * cosine + dragAmount.y * sine) /
                                     selected.transform.scaleX.coerceAtLeast(0.001f)
-                                val dy = (-dragAmount.x * kotlin.math.sin(radians) + dragAmount.y * kotlin.math.cos(radians)) /
+                                val dy = (-dragAmount.x * sine + dragAmount.y * cosine) /
                                     selected.transform.scaleY.coerceAtLeast(0.001f)
                                 onMoveVertex(
                                     selected.id,
