@@ -12,8 +12,8 @@ android {
         applicationId = "com.eslainter.bluva"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.0.6"
+        versionCode = 4
+        versionName = "0.0.7"
     }
 
     buildTypes {
