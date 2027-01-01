@@ -35,6 +35,7 @@ fun ProjectHome(
     var query by remember { mutableStateOf("") }
     var selectedSection by remember { mutableStateOf("Inicio") }
     var selectedAspect by remember { mutableStateOf("16:9") }
+    var selectedFps by remember { mutableFloatStateOf(12f) }
     var customHex by remember { mutableStateOf("#83BDF2") }
     var deleteTarget by remember { mutableStateOf<AnimationProject?>(null) }
 
@@ -267,6 +268,14 @@ fun ProjectHome(
                         value = name, onValueChange = { name = it },
                         label = { Text("Nombre del proyecto") }, singleLine = true
                     )
+                    Text("Velocidad de animación", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${selectedFps.toInt()} FPS", fontSize = 11.sp, color = accent)
+                    Slider(
+                        value = selectedFps,
+                        onValueChange = { selectedFps = it },
+                        valueRange = 1f..60f,
+                        steps = 58
+                    )
                     Text("Relación de aspecto", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         aspects.chunked(2).forEach { row ->
@@ -288,7 +297,7 @@ fun ProjectHome(
                 TextButton(onClick = {
                     if (name.isNotBlank()) {
                         val aspect = aspects.first { it.first == selectedAspect }
-                        onCreate(name.trim(), 12, aspect.second, aspect.third)
+                        onCreate(name.trim(), selectedFps.toInt().coerceIn(1, 60), aspect.second, aspect.third)
                         name = ""
                         showCreate = false
                     }
