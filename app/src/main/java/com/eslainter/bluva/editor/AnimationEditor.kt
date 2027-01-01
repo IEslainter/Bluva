@@ -82,6 +82,7 @@ fun AnimationEditor(
                 frameCount = project.frames.size,
                 startFrame = frameIndex,
                 mode = mode,
+                frameExposures = frames.map { it.exposure },
                 onFrame = { selectedFrame = it },
                 onFinished = { playing = false }
             )
@@ -163,6 +164,13 @@ fun AnimationEditor(
         selectedFrame = frameIndex.coerceAtMost(newFrames.lastIndex)
     }
 
+    fun changeExposure(delta: Int) {
+        val updatedFrames = frames.toMutableList()
+        val current = updatedFrames[frameIndex]
+        updatedFrames[frameIndex] = current.copy(exposure = (current.exposure + delta).coerceIn(1, 24))
+        onChange(project.copy(frames = updatedFrames))
+    }
+
     fun addLayer() {
         val layer = AnimationLayer(
             id = UUID.randomUUID().toString(),
@@ -216,7 +224,7 @@ fun AnimationEditor(
                     Timeline(
                         project, safeLayers, currentLayer.id, frameIndex,
                         { selectedFrame = it; playing = false },
-                        { addFrame(false) }, { addFrame(true) }, ::deleteFrame
+                        { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
                     )
                 }
                 Column(
