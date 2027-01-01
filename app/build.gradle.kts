@@ -23,8 +23,8 @@ android {
         applicationId = "com.eslainter.bluva"
         minSdk = 23
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.0.7"
+        versionCode = 5
+        versionName = "0.0.8"
     }
 
     signingConfigs {
@@ -69,5 +69,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui-text-google-fonts")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
