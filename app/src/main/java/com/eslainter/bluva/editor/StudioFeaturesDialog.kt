@@ -121,7 +121,7 @@ fun StudioFeaturesDialog(
                                         onProjectChange(project.copy(audioClips = project.audioClips.map { if (it.id == clip.id) trimmed else it }))
                                     }
                                 },
-                                valueRange = (clip.sourceStartMs + 1L).toFloat()..3_600_000f
+                                valueRange = (clip.sourceStartMs + 1L).toFloat()..maxOf(clip.sourceEndMs.toFloat(), (clip.sourceStartMs + 1L).toFloat())
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 TextButton(
@@ -142,6 +142,16 @@ fun StudioFeaturesDialog(
                                     }))
                                 }) { Text(if (clip.muted) "Activar clip" else "Silenciar clip") }
                             }
+                            Text("Volumen del clip: ${(clip.volume * 100).toInt()}%", fontSize = 10.sp)
+                            Slider(
+                                value = clip.volume,
+                                onValueChange = { volume ->
+                                    onProjectChange(project.copy(audioClips = project.audioClips.map {
+                                        if (it.id == clip.id) it.copy(volume = volume) else it
+                                    }))
+                                },
+                                valueRange = 0f..1f
+                            )
                             Text("Duración: ${AudioTimelineEngine.durationMs(clip)} ms", fontSize = 10.sp)
                         }
                         Button(onClick = onChooseAudio, modifier = Modifier.fillMaxWidth()) {
