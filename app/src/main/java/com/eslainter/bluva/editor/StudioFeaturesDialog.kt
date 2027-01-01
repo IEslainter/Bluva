@@ -16,6 +16,8 @@ fun StudioFeaturesDialog(
     selectedFrame: Int,
     onProjectChange: (AnimationProject) -> Unit,
     onChooseAudio: () -> Unit,
+    onToggleAudioPreview: () -> Unit,
+    audioPlaying: Boolean,
     onExportSequence: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -73,6 +75,11 @@ fun StudioFeaturesDialog(
                         Button(onClick = onChooseAudio, modifier = Modifier.fillMaxWidth()) {
                             Text(if (project.audioUri.isBlank()) "Importar audio" else "Cambiar audio")
                         }
+                        OutlinedButton(
+                            onClick = onToggleAudioPreview,
+                            enabled = project.audioUri.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (audioPlaying) "Pausar vista previa" else "Reproducir vista previa") }
                         Text("Desplazamiento: ${project.audioOffsetMs} ms", fontSize = 11.sp)
                         Slider(
                             value = project.audioOffsetMs.toFloat(),
