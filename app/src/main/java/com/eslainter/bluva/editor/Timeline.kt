@@ -48,7 +48,7 @@ fun Timeline(
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(panel).padding(horizontal = 6.dp, vertical = 4.dp)
+            .background(panel).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
         Row(
             Modifier.fillMaxWidth(),
