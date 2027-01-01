@@ -771,9 +771,9 @@ fun DrawingCanvas(
     onCommit: (DrawingStroke) -> Unit
 ) {
     Canvas(
-        modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .clip(RoundedCornerShape(7.dp))
+        modifier.clip(RoundedCornerShape(7.dp))
             .background(Color.White)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .pointerInput(tool, color, size) {
                 detectDragGestures(
                     onDragStart = { offset ->
@@ -819,7 +819,8 @@ fun DrawingCanvas(
                 drawCircle(
                     paint,
                     stroke.width / 2,
-                    Offset(stroke.points[0].x, stroke.points[0].y)
+                    Offset(stroke.points[0].x, stroke.points[0].y),
+                    blendMode = if (stroke.isEraser) BlendMode.Clear else BlendMode.SrcOver
                 )
             } else {
                 val path = Path().apply {
