@@ -27,6 +27,7 @@ fun ProjectHome(
     onDelete: (AnimationProject) -> Unit,
     onImport: () -> Unit,
     onExport: (AnimationProject) -> Unit,
+    onOpenRigs: () -> Unit,
     desktopMode: Boolean,
     onDesktopMode: (Boolean) -> Unit,
     appearanceMode: String,
@@ -67,11 +68,11 @@ fun ProjectHome(
                 Text("BLUVA", color = accent, fontSize = if (compact) 20.sp else 23.sp, fontWeight = FontWeight.ExtraBold)
                 Text("ANIMATION", color = Color.Gray, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(22.dp))
-                listOf("Inicio", "Biblioteca", "Proyectos", "Preferencias").forEach { section ->
+                listOf("Inicio", "Biblioteca", "Proyectos", "Rigs", "Preferencias").forEach { section ->
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
                             .background(if (selectedSection == section) panel2 else Color.Transparent)
-                            .clickable { selectedSection = section }
+                            .clickable { if (section == "Rigs") onOpenRigs() else selectedSection = section }
                             .padding(horizontal = 7.dp, vertical = if (compact) 9.dp else 10.dp)
                     ) {
                         Text(
@@ -101,6 +102,7 @@ fun ProjectHome(
                                 "Biblioteca" -> "Biblioteca"
                                 "Proyectos" -> "Proyectos"
                                 "Preferencias" -> "Preferencias"
+                                "Rigs" -> "Rigs"
                                 else -> "Tu espacio"
                             },
                             color = textMain, fontSize = if (compact) 17.sp else 20.sp,
