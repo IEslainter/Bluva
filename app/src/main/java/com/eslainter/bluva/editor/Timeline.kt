@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eslainter.bluva.data.AnimationLayer
@@ -30,61 +31,101 @@ fun Timeline(
     selectedLayerId: String,
     selected: Int,
     onSelect: (Int) -> Unit,
+    onSelectLayer: (String) -> Unit,
+    onAddLayer: () -> Unit,
     onAdd: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onExposureChange: (Int) -> Unit
 ) {
-    val selectedLayer = layers.firstOrNull { it.id == selectedLayerId }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-            .background(panel).padding(horizontal = 8.dp, vertical = 6.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .background(panel).padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("EXPOSICIÓN · ${project.frames.size}", color = textMain, fontSize = 9.sp)
-                Spacer(Modifier.width(6.dp))
-                Text("×${project.frames.getOrNull(selected)?.exposure ?: 1}", color = accent, fontSize = 9.sp)
-                TextButton(onClick = { onExposureChange(-1) }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                    Text("−", fontSize = 12.sp)
-                }
-                TextButton(onClick = { onExposureChange(1) }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
-                    Text("+", fontSize = 12.sp)
-                }
+            Text("TIMELINE", color = textMain, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(7.dp))
+            Text("${project.frames.size} fotogramas", color = Color(0xFF8999AB), fontSize = 8.sp)
+            Spacer(Modifier.weight(1f))
+            Text("×${project.frames.getOrNull(selected)?.exposure ?: 1}", color = accent, fontSize = 9.sp)
+            TextButton(onClick = { onExposureChange(-1) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) {
+                Text("−", fontSize = 11.sp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                TextButton(onClick = onAdd, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 1.dp)) {
-                    Text("+", fontSize = 13.sp)
-                }
-                TextButton(onClick = onDuplicate, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 1.dp)) {
-                    Text("Duplicar", fontSize = 9.sp)
-                }
-                TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 1.dp)) {
-                    Text("Eliminar", color = Color(0xFFFF9292), fontSize = 9.sp)
-                }
+            TextButton(onClick = { onExposureChange(1) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) {
+                Text("+", fontSize = 11.sp)
+            }
+            TextButton(onClick = onAdd, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                Text("+ Cel", color = accent, fontSize = 9.sp)
+            }
+            TextButton(onClick = onDuplicate, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                Text("Duplicar", fontSize = 8.sp)
+            }
+            TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                Text("×", color = Color(0xFFFF9292), fontSize = 12.sp)
             }
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            project.frames.forEachIndexed { index, frame ->
-                val strokes = selectedLayer?.strokesByFrame?.getOrNull(index).orEmpty()
-                Column(
-                    Modifier.width(58.dp).clip(RoundedCornerShape(6.dp))
-                        .background(if (selected == index) Color(0xFF315D86) else panel2)
-                        .clickable { onSelect(index) }.padding(4.dp)
-                ) {
-                    Canvas(Modifier.fillMaxWidth().height(35.dp).background(Color.White)) {
-                        strokes.forEach { stroke -> drawThumbnailStroke(stroke) }
+
+        Row(Modifier.fillMaxWidth().heightIn(max = 112.dp)) {
+            Column(
+                Modifier.width(78.dp).padding(end = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text("CAPAS", color = Color(0xFF718398), fontSize = 7.sp, fontWeight = FontWeight.Bold, modifier = Modifier.height(13.dp))
+                layers.forEach { layer ->
+                    Row(
+                        Modifier.fillMaxWidth().height(27.dp).clip(RoundedCornerShape(4.dp))
+                            .background(if (layer.id == selectedLayerId) Color(0xFF315D86) else panel2)
+                            .clickable { onSelectLayer(layer.id) }
+                            .padding(horizontal = 5.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(if (layer.visible) "●" else "○", color = if (layer.visible) accent else Color.Gray, fontSize = 7.sp)
+                        Spacer(Modifier.width(4.dp))
+                        Text(layer.name, color = textMain, fontSize = 8.sp, maxLines = 1)
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${index + 1}", color = Color.White, fontSize = 9.sp)
-                        Text("×${frame.exposure}", color = Color(0xFFB8C7D8), fontSize = 8.sp)
+                }
+                TextButton(onClick = onAddLayer, contentPadding = PaddingValues(0.dp), modifier = Modifier.height(22.dp)) {
+                    Text("+ Capa", color = accent, fontSize = 8.sp)
+                }
+            }
+
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        project.frames.forEachIndexed { index, _ ->
+                            Box(
+                                Modifier.width(40.dp).height(13.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                Text("${index + 1}", color = if (index == selected) accent else Color(0xFF8999AB), fontSize = 8.sp)
+                            }
+                        }
+                    }
+                    layers.forEach { layer ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            project.frames.forEachIndexed { index, _ ->
+                                val isActive = index == selected && layer.id == selectedLayerId
+                                val strokes = layer.strokesByFrame.getOrNull(index).orEmpty()
+                                Column(
+                                    Modifier.width(40.dp).height(27.dp).clip(RoundedCornerShape(4.dp))
+                                        .background(if (isActive) Color(0xFF315D86) else panel2)
+                                        .clickable {
+                                            onSelectLayer(layer.id)
+                                            onSelect(index)
+                                        }.padding(2.dp)
+                                ) {
+                                    Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(2.dp)).background(Color.White)) {
+                                        strokes.forEach { drawThumbnailStroke(it) }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -106,12 +147,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawThumbnailStroke
             points.drop(1).forEach { lineTo(it.x, it.y) }
         }
         drawPath(
-            path,
-            Color(stroke.color),
+            path, Color(stroke.color),
             style = Stroke(
                 width = if (stroke.normalized) (stroke.width * size.minDimension).coerceAtLeast(0.7f) else (stroke.width * 0.12f).coerceAtLeast(0.7f),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
+                cap = StrokeCap.Round, join = StrokeJoin.Round
             )
         )
     }
