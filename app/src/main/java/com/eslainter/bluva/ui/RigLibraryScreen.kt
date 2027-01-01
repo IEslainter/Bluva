@@ -79,7 +79,7 @@ fun RigLibraryScreen(
             RigEditorPanel(
                 rig = selected,
                 onChange = { draft = it },
-                onSave = { onSave(it); draft = it.copy(version = it.version + 1) },
+                onSave = { onSave(selected); draft = selected.copy(version = selected.version + 1) },
                 onDelete = { onDelete(selected); draft = null; selectedId = null }
             )
         }
