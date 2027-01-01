@@ -140,6 +140,15 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                                 transform = part.transform.copy(position = position)
                             ) else part
                         }))
+                    },
+                    onMoveVertex = { partId, vertexId, position ->
+                        onChange(rig.copy(parts = rig.parts.map { part ->
+                            if (part.id == partId) part.copy(
+                                mesh = part.mesh.copy(vertices = part.mesh.vertices.map { vertex ->
+                                    if (vertex.id == vertexId) vertex.copy(position = position) else vertex
+                                })
+                            ) else part
+                        }))
                     }
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
