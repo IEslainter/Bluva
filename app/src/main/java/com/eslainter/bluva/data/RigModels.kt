@@ -20,7 +20,7 @@ data class RigPart(
     val keyframes: List<RigPartKeyframe> = emptyList(), val motionBlurAmount: Float = 0f,
     val motionBlurDirection: Float = 0f, val motionBlurSamples: Int = 4, val motionBlurDuration: Float = 1f
 )
-data class RigJoint(val id: String = UUID.randomUUID().toString(), val name: String = "Articulación", val partAId: String, val partBId: String, val type: String = "ROTATION", val minRotation: Float = -180f, val maxRotation: Float = 180f, val enabled: Boolean = true)
+data class RigJoint(val id: String = UUID.randomUUID().toString(), val name: String = "Articulación", val partAId: String, val partBId: String, val type: String = "HINGE", val minRotation: Float = -180f, val maxRotation: Float = 180f, val restRotation: Float = 0f, val enabled: Boolean = true)
 data class RigController(val id: String = UUID.randomUUID().toString(), val name: String = "Controlador", val affectedPartIds: List<String> = emptyList(), val behavior: String = "TRANSFORM", val parameters: Map<String, Float> = emptyMap(), val position: RigVector = RigVector())
 data class RigPose(val id: String = UUID.randomUUID().toString(), val name: String = "Pose", val tags: List<String> = emptyList(), val transforms: Map<String, RigTransform> = emptyMap(), val variants: Map<String, String> = emptyMap())
 data class RigViewSettings(val showJoints: Boolean = true, val showPivots: Boolean = true, val showOutlines: Boolean = true, val showMeshes: Boolean = false, val showControllers: Boolean = true)
