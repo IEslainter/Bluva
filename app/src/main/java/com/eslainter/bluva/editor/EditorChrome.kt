@@ -67,7 +67,7 @@ fun ToolRail(
 fun ToolButton(name: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
-            .background(if (selected) Color(0xFF315D86) else panel2)
+            .background(if (selected) accent else panel2)
             .clickable(onClick = onClick)
             .padding(horizontal = 3.dp, vertical = 8.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center
