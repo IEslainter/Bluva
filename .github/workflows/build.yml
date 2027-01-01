@@ -3,7 +3,7 @@ name: Bluva - Build and Diagnostics
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'redesign/**', 'feature/**']
   workflow_dispatch:
 
 permissions:
