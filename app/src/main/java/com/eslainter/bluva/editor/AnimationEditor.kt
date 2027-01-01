@@ -194,7 +194,7 @@ fun AnimationEditor(
                 if (frameIndex in indices) removeAt(frameIndex)
             })
         }
-        onChange(project.copy(frames = newFrames, layers = newLayers))
+        publishProject(liveProject.copy(frames = newFrames, layers = newLayers))
         selectedFrame = frameIndex.coerceAtMost(newFrames.lastIndex)
     }
 
