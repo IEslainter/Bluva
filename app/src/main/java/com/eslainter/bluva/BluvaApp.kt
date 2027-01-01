@@ -1,5 +1,9 @@
 package com.eslainter.bluva
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,6 +26,7 @@ import com.eslainter.bluva.ui.panel
 import com.eslainter.bluva.ui.textMain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
@@ -37,11 +42,53 @@ fun BluvaApp() {
         }
     }
     var active by remember { mutableStateOf<AnimationProject?>(null) }
+    var pendingExport by remember { mutableStateOf<AnimationProject?>(null) }
     val preferences = remember { context.getSharedPreferences("bluva_preferences", android.content.Context.MODE_PRIVATE) }
     var desktopMode by remember { mutableStateOf(preferences.getBoolean("desktop_mode", false)) }
     var appearanceMode by remember { mutableStateOf(preferences.getString("appearance_mode", "Oscuro") ?: "Oscuro") }
     var accentName by remember { mutableStateOf(preferences.getString("accent_name", "Azul") ?: "Azul") }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val project = pendingExport
+        if (uri != null && project != null) {
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        ProjectStorage.exportProject(context, project, uri)
+                    }
+                }
+                result.onSuccess {
+                    Toast.makeText(context, "Proyecto exportado", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(context, "No se pudo exportar el proyecto", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        pendingExport = null
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        ProjectStorage.importProject(context, uri)
+                    }
+                }
+                result.onSuccess { imported ->
+                    projects.add(imported)
+                    Toast.makeText(context, "Proyecto importado", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(context, it.message ?: "Archivo Bluva no válido", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     LaunchedEffect(appearanceMode, accentName, systemDark) {
         val resolvedMode = if (appearanceMode == "Sistema") {
@@ -97,6 +144,13 @@ fun BluvaApp() {
                         scope.launch(Dispatchers.IO) {
                             runCatching { ProjectStorage.delete(context, it) }
                         }
+                    },
+                    onImport = {
+                        importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
+                    },
+                    onExport = { project ->
+                        pendingExport = project
+                        exportLauncher.launch(project.name + ".bluva")
                     },
                     desktopMode = desktopMode,
                     onDesktopMode = {
