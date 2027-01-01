@@ -234,6 +234,16 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                             if (part.id == partId) part.copy(transform = part.transform.copy(rotation = localRotation)) else part
                         }))
                     },
+                    onScalePart = { partId, factor ->
+                        onChange(rig.copy(parts = rig.parts.map { part ->
+                            if (part.id == partId) part.copy(
+                                transform = part.transform.copy(
+                                    scaleX = (part.transform.scaleX * factor).coerceIn(0.05f, 20f),
+                                    scaleY = (part.transform.scaleY * factor).coerceIn(0.05f, 20f)
+                                )
+                            ) else part
+                        }))
+                    },
                     onMoveVertex = { partId, vertexId, position ->
                         onChange(rig.copy(parts = rig.parts.map { part ->
                             if (part.id == partId) part.copy(
