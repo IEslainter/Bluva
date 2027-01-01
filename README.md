@@ -62,6 +62,7 @@ También se puede ejecutar la compilación desde **GitHub → Actions → Bluva 
 
 - [Guía de desarrollo](docs/DEVELOPMENT.md)
 - [Hoja de ruta](docs/ROADMAP.md)
+- [Registro de cambios](docs/CHANGELOG.md)
 
 ## Estado de calidad
 
