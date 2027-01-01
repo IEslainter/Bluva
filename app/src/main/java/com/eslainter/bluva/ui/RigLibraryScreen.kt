@@ -386,7 +386,7 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                     selectedPart.mesh.vertices.forEachIndexed { index, vertex ->
                         Text("Vértice ${index + 1} · X ${vertex.position.x.toInt()} · Y ${vertex.position.y.toInt()}", color = Color.Gray, fontSize = 9.sp)
                     }
-                    Text("La malla base se genera en una cuadrícula 3×3. Puedes seleccionar y mover sus vértices en el lienzo; la deformación real del dibujo aún está pendiente.", color = Color.Gray, fontSize = 9.sp)
+                    Text("La malla base se genera en una cuadrícula 3×3. Mueve sus vértices en el lienzo para deformar las imágenes y los trazos vectoriales de esta pieza.", color = Color.Gray, fontSize = 9.sp)
                 } else Text("Añade y selecciona una pieza para crear su malla.", color = Color.Gray, fontSize = 10.sp)
             }
         }
