@@ -49,7 +49,7 @@ object RigStorage {
 
     private fun encode(r: RigCharacter) = JSONObject().apply {
         put("id", r.id); put("name", r.name); put("description", r.description); put("tags", JSONArray(r.tags))
-        put("style", r.style); put("category", r.category); put("readOnly", r.readOnly); put("version", r.version); put("updatedAt", r.updatedAt)
+        put("style", r.style); put("category", r.category); put("folderPath", r.folderPath); put("readOnly", r.readOnly); put("version", r.version); put("updatedAt", r.updatedAt)
         put("parts", JSONArray().apply { r.parts.forEach { p -> put(JSONObject().apply {
             put("id", p.id); put("name", p.name); put("parentId", p.parentId); put("visible", p.visible); put("locked", p.locked)
             put("depth", p.depth); put("pivot", vector(p.pivot)); put("transform", transform(p.transform)); put("strokes", strokes(p.strokes)); put("imageDataBase64", p.imageDataBase64); put("imageWidth", p.imageWidth); put("imageHeight", p.imageHeight)
@@ -116,7 +116,7 @@ object RigStorage {
         return RigCharacter(
             id = o.optString("id", UUID.randomUUID().toString()), name = o.optString("name", "Nuevo personaje"),
             description = o.optString("description", ""), tags = buildList { for (i in 0 until tags.length()) add(tags.optString(i)) },
-            style = o.optString("style", ""), category = o.optString("category", ""), readOnly = o.optBoolean("readOnly", false),
+            style = o.optString("style", ""), category = o.optString("category", ""), readOnly = o.optBoolean("readOnly", false), folderPath = o.optString("folderPath", ""),
             version = o.optInt("version", 1).coerceAtLeast(1), parts = parts, joints = joints, controllers = controllers, poses = poses,
             viewSettings = RigViewSettings(settings.optBoolean("showJoints", true), settings.optBoolean("showPivots", true), settings.optBoolean("showOutlines", true), settings.optBoolean("showMeshes", false), settings.optBoolean("showControllers", true)),
             updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
