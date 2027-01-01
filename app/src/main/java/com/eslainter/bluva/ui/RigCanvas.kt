@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -51,7 +50,7 @@ internal fun RigCanvas(
                         nearest?.first?.let { onSelectPart(it.id) }
                     }
                 }
-                .pointerInput(rig.parts, selectedPartId) {
+                .pointerInput(selectedPartId) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
                         val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.visible && !it.locked }
@@ -108,11 +107,6 @@ internal fun RigCanvas(
             rig.parts.filter { it.visible }.sortedBy { it.depth }.forEach { part ->
                 part.strokes.forEach { stroke ->
                     if (stroke.points.isNotEmpty()) {
-                        val path = Path().apply {
-                            val first = stroke.points.first()
-                            moveTo(first.x, first.y)
-                            stroke.points.drop(1).forEach { lineTo(it.x, it.y) }
-                        }
                         val transformed = Path().apply {
                             stroke.points.forEachIndexed { index, point ->
                                 val p = screenPoint(part, point.x, point.y)
