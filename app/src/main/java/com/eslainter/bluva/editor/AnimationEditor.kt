@@ -1,5 +1,8 @@
 package com.eslainter.bluva
 
+import com.eslainter.bluva.data.*
+import com.eslainter.bluva.ui.*
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
