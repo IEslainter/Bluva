@@ -32,7 +32,8 @@ fun Timeline(
     onSelect: (Int) -> Unit,
     onAdd: () -> Unit,
     onDuplicate: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onExposureChange: (Int) -> Unit
 ) {
     val selectedLayer = layers.firstOrNull { it.id == selectedLayerId }
     Column(
@@ -44,7 +45,17 @@ fun Timeline(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            Text("EXPOSICIÓN · ${project.frames.size} FOTOGRAMAS", color = textMain, fontSize = 9.sp)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("EXPOSICIÓN · ${project.frames.size}", color = textMain, fontSize = 9.sp)
+                Spacer(Modifier.width(6.dp))
+                Text("×${project.frames.getOrNull(selected)?.exposure ?: 1}", color = accent, fontSize = 9.sp)
+                TextButton(onClick = { onExposureChange(-1) }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                    Text("−", fontSize = 12.sp)
+                }
+                TextButton(onClick = { onExposureChange(1) }, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                    Text("+", fontSize = 12.sp)
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = onAdd, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 1.dp)) {
                     Text("+", fontSize = 13.sp)
