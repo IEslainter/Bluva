@@ -295,6 +295,10 @@ object ProjectStorage {
     }
 
     fun delete(context: Context, project: AnimationProject) {
-        File(folder(context), "${project.id}.json").delete()
+        val directory = folder(context)
+        File(directory, "${project.id}.json").delete()
+        File(directory, "${project.id}.json.bak").delete()
+        File(directory, "${project.id}.tmp").delete()
+        File(directory, "${project.id}.import.tmp").delete()
     }
 }
