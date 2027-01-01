@@ -17,6 +17,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.eslainter.bluva.data.RigCharacter
 import com.eslainter.bluva.data.RigPart
+import com.eslainter.bluva.data.RigMeshVertex
 import com.eslainter.bluva.data.RigVector
 import kotlin.math.cos
 import kotlin.math.sin
@@ -26,8 +27,10 @@ internal fun RigCanvas(
     rig: RigCharacter,
     selectedPartId: String?,
     onSelectPart: (String) -> Unit,
-    onMovePart: (String, RigVector) -> Unit
+    onMovePart: (String, RigVector) -> Unit,
+    onMoveVertex: (String, String, RigVector) -> Unit
 ) {
+    var selectedVertexId by remember(rig.id, selectedPartId) { mutableStateOf<String?>(null) }
     Box(
         Modifier.fillMaxWidth()
             .height(300.dp)
@@ -38,23 +41,49 @@ internal fun RigCanvas(
             Modifier.fillMaxWidth().height(300.dp)
                 .pointerInput(rig.parts) {
                     detectTapGestures { tap ->
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val nearest = rig.parts.asSequence()
-                            .filter { it.visible }
-                            .map { part ->
-                                val screen = center + Offset(part.transform.position.x, part.transform.position.y)
-                                part to (screen - tap).getDistance()
+                        val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.mesh.enabled }
+                        val nearestVertex = selected?.mesh?.vertices
+                            ?.map { vertex ->
+                                vertex to (rigPointOnScreen(selected, vertex.position.x, vertex.position.y, size.width, size.height) - tap).getDistance()
                             }
-                            .filter { it.second < 52f }
-                            .minByOrNull { it.second }
-                        nearest?.first?.let { onSelectPart(it.id) }
+                            ?.filter { it.second < 20f }
+                            ?.minByOrNull { it.second }
+                        if (nearestVertex != null) {
+                            selectedVertexId = nearestVertex.first.id
+                        } else {
+                            selectedVertexId = null
+                            val nearest = rig.parts.asSequence()
+                                .filter { it.visible }
+                                .map { part ->
+                                    val screen = Offset(size.width / 2f, size.height / 2f) +
+                                        Offset(part.transform.position.x, part.transform.position.y)
+                                    part to (screen - tap).getDistance()
+                                }
+                                .filter { it.second < 52f }
+                                .minByOrNull { it.second }
+                            nearest?.first?.let { onSelectPart(it.id) }
+                        }
                     }
                 }
                 .pointerInput(selectedPartId) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
                         val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.visible && !it.locked }
-                        if (selected != null) {
+                        if (selected != null && selectedVertexId != null && selected.mesh.enabled) {
+                            val vertex = selected.mesh.vertices.firstOrNull { it.id == selectedVertexId }
+                            if (vertex != null) {
+                                val radians = Math.toRadians(selected.transform.rotation.toDouble())
+                                val dx = (dragAmount.x * kotlin.math.cos(radians) + dragAmount.y * kotlin.math.sin(radians)) /
+                                    selected.transform.scaleX.coerceAtLeast(0.001f)
+                                val dy = (-dragAmount.x * kotlin.math.sin(radians) + dragAmount.y * kotlin.math.cos(radians)) /
+                                    selected.transform.scaleY.coerceAtLeast(0.001f)
+                                onMoveVertex(
+                                    selected.id,
+                                    vertex.id,
+                                    RigVector(vertex.position.x + dx, vertex.position.y + dy)
+                                )
+                            }
+                        } else if (selected != null) {
                             onMovePart(
                                 selected.id,
                                 RigVector(
@@ -105,6 +134,29 @@ internal fun RigCanvas(
             }
 
             rig.parts.filter { it.visible }.sortedBy { it.depth }.forEach { part ->
+                if (part.mesh.enabled && (rig.viewSettings.showMeshes || part.id == selectedPartId)) {
+                    val vertices = part.mesh.vertices
+                    val columns = part.mesh.columns.coerceAtLeast(1)
+                    val rows = part.mesh.rows.coerceAtLeast(1)
+                    vertices.forEachIndexed { index, vertex ->
+                        val column = index % columns
+                        val row = index / columns
+                        val point = screenPoint(part, vertex.position.x, vertex.position.y)
+                        if (column < columns - 1 && index + 1 < vertices.size) {
+                            val next = vertices[index + 1]
+                            drawLine(Color(0xFF65B5E8), point, screenPoint(part, next.position.x, next.position.y), 1.5f)
+                        }
+                        if (row < rows - 1 && index + columns < vertices.size) {
+                            val next = vertices[index + columns]
+                            drawLine(Color(0xFF65B5E8), point, screenPoint(part, next.position.x, next.position.y), 1.5f)
+                        }
+                        drawCircle(
+                            if (vertex.id == selectedVertexId) Color(0xFFFFC66D) else Color(0xFF65B5E8),
+                            if (vertex.id == selectedVertexId) 7f else 4f,
+                            point
+                        )
+                    }
+                }
                 part.strokes.forEach { stroke ->
                     if (stroke.points.isNotEmpty()) {
                         val transformed = Path().apply {
@@ -141,4 +193,15 @@ internal fun RigCanvas(
             }
         }
     }
+}
+
+
+private fun rigPointOnScreen(part: RigPart, x: Float, y: Float, width: Int, height: Int): Offset {
+    val sx = x * part.transform.scaleX
+    val sy = y * part.transform.scaleY
+    val radians = Math.toRadians(part.transform.rotation.toDouble())
+    val rotatedX = sx * kotlin.math.cos(radians).toFloat() - sy * kotlin.math.sin(radians).toFloat()
+    val rotatedY = sx * kotlin.math.sin(radians).toFloat() + sy * kotlin.math.cos(radians).toFloat()
+    return Offset(width / 2f, height / 2f) +
+        Offset(part.transform.position.x + rotatedX, part.transform.position.y + rotatedY)
 }
