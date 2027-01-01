@@ -9,12 +9,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+enum class AnimationPlaybackMode {
+    LOOP,
+    ONCE,
+    PING_PONG
+}
+
 /**
- * Playback clock for Bluva.
+ * Independent playback clock for Bluva.
  *
- * It is independent from Compose and the editor UI. It schedules frames against
- * a monotonic clock, skips overdue frames instead of running a burst of updates,
- * and owns exactly one playback job at a time.
+ * Uses a monotonic clock, owns one playback job, supports a frame range and
+ * three playback modes, and skips overdue frames instead of producing bursts
+ * of UI updates after the app has been paused by the operating system.
  */
 class BluvaAnimationEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -27,18 +33,32 @@ class BluvaAnimationEngine {
         fps: Int,
         frameCount: Int,
         startFrame: Int,
-        onFrame: (Int) -> Unit
+        endFrame: Int = frameCount - 1,
+        mode: AnimationPlaybackMode = AnimationPlaybackMode.LOOP,
+        onFrame: (Int) -> Unit,
+        onFinished: () -> Unit = {}
     ) {
         stop()
-        if (frameCount <= 1) {
-            onFrame(0)
+
+        if (frameCount <= 0) {
+            onFinished()
+            return
+        }
+
+        val firstFrame = minOf(startFrame, endFrame).coerceIn(0, frameCount - 1)
+        val lastFrame = maxOf(startFrame, endFrame).coerceIn(0, frameCount - 1)
+        if (firstFrame == lastFrame) {
+            onFrame(firstFrame)
+            if (mode == AnimationPlaybackMode.ONCE) onFinished()
             return
         }
 
         val safeFps = fps.coerceIn(1, 60)
         val frameDurationNanos = 1_000_000_000L / safeFps
         playbackJob = scope.launch {
-            var currentFrame = startFrame.coerceIn(0, frameCount - 1)
+            val rangeSize = (lastFrame - firstFrame + 1).toLong()
+            var currentFrame = startFrame.coerceIn(firstFrame, lastFrame)
+            var direction = if (currentFrame == lastFrame) -1 else 1
             var nextDeadline = System.nanoTime() + frameDurationNanos
 
             while (isActive) {
@@ -49,10 +69,48 @@ class BluvaAnimationEngine {
 
                 val now = System.nanoTime()
                 val overdueNanos = (now - nextDeadline).coerceAtLeast(0L)
-                val framesToAdvance = 1L + overdueNanos / frameDurationNanos
-                currentFrame = ((currentFrame.toLong() + framesToAdvance) % frameCount).toInt()
+                val steps = 1L + overdueNanos / frameDurationNanos
+
+                when (mode) {
+                    AnimationPlaybackMode.LOOP -> {
+                        currentFrame = (
+                            firstFrame.toLong() +
+                                (currentFrame - firstFrame + steps) % rangeSize
+                            ).toInt()
+                    }
+
+                    AnimationPlaybackMode.ONCE -> {
+                        val target = currentFrame.toLong() + steps
+                        if (target >= lastFrame) {
+                            currentFrame = lastFrame
+                            onFrame(currentFrame)
+                            onFinished()
+                            break
+                        }
+                        currentFrame = target.toInt()
+                    }
+
+                    AnimationPlaybackMode.PING_PONG -> {
+                        val span = (lastFrame - firstFrame).toLong()
+                        val cycle = span * 2L
+                        val position = if (direction > 0) {
+                            (currentFrame - firstFrame).toLong()
+                        } else {
+                            cycle - (currentFrame - firstFrame).toLong()
+                        }
+                        val nextPosition = (position + steps) % cycle
+                        if (nextPosition <= span) {
+                            currentFrame = firstFrame + nextPosition.toInt()
+                            direction = if (nextPosition == span) -1 else 1
+                        } else {
+                            currentFrame = lastFrame - (nextPosition - span).toInt()
+                            direction = -1
+                        }
+                    }
+                }
+
                 onFrame(currentFrame)
-                nextDeadline += framesToAdvance * frameDurationNanos
+                nextDeadline += steps * frameDurationNanos
             }
         }
     }
