@@ -112,9 +112,12 @@ internal fun RigCanvas(
                                 val center = Offset(size.width / 2f + world.position.x, size.height / 2f + world.position.y)
                                 val rotateHandle = center + Offset(0f, -42f)
                                 val scaleHandle = center + Offset(32f, 32f)
+                                val pivotX = selected.pivot.x * world.scaleX
+                                val pivotY = selected.pivot.y * world.scaleY
+                                val pivotRadians = Math.toRadians(world.rotation.toDouble())
                                 val pivot = center + Offset(
-                                    world.position.x + selected.pivot.x * world.scaleX,
-                                    world.position.y + selected.pivot.y * world.scaleY
+                                    world.position.x + pivotX * cos(pivotRadians).toFloat() - pivotY * sin(pivotRadians).toFloat(),
+                                    world.position.y + pivotX * sin(pivotRadians).toFloat() + pivotY * cos(pivotRadians).toFloat()
                                 )
                                 movingPivot = rig.viewSettings.showPivots && (pivot - start).getDistance() < 18f
                                 rotating = !movingPivot && (rotateHandle - start).getDistance() < 20f
