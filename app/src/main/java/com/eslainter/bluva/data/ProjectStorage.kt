@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 object ProjectStorage {
     private fun folder(context: Context) =
@@ -104,15 +106,41 @@ object ProjectStorage {
         val directory = folder(context)
         val destination = File(directory, "${project.id}.json")
         val temporary = File(directory, "${project.id}.tmp")
-        temporary.writeText(json.toString())
+        val backup = File(directory, "${project.id}.json.bak")
+        FileOutputStream(temporary).use { stream ->
+            stream.write(json.toString().toByteArray(Charsets.UTF_8))
+            stream.fd.sync()
+        }
+        if (destination.exists()) {
+            if (backup.exists() && !backup.delete()) {
+                temporary.delete()
+                throw IOException("Could not replace project backup")
+            }
+            if (!destination.renameTo(backup)) {
+                temporary.delete()
+                throw IOException("Could not preserve previous project file")
+            }
+        }
         if (!temporary.renameTo(destination)) {
-            destination.writeText(temporary.readText())
+            if (backup.exists()) backup.renameTo(destination)
             temporary.delete()
+            throw IOException("Could not commit project file")
         }
     }
 
     fun loadAll(context: Context): List<AnimationProject> {
-        return folder(context).listFiles()
+        val directory = folder(context)
+        directory.listFiles()
+            ?.filter { it.name.endsWith(".json.bak") }
+            ?.forEach { backup ->
+                val destination = File(backup.parentFile, backup.name.removeSuffix(".bak"))
+                val primaryValid = destination.exists() &&
+                    runCatching { JSONObject(destination.readText()) }.isSuccess
+                if (!primaryValid) {
+                    runCatching { backup.copyTo(destination, overwrite = true) }
+                }
+            }
+        return directory.listFiles()
             ?.filter { it.extension == "json" }
             ?.mapNotNull { file ->
                 try {
