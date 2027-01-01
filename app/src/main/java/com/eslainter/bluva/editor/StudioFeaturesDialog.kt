@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eslainter.bluva.data.AnimationProject
+import com.eslainter.bluva.data.AudioTimelineEngine
 
 @Composable
 fun StudioFeaturesDialog(
