@@ -44,7 +44,7 @@ fun DrawingCanvas(
     cameraOffsetY: Float,
     showGrid: Boolean,
     currentPoints: MutableList<DrawingPoint>,
-    onCommit: (DrawingStroke) -> Unit
+    onCommit: (Int, String, DrawingStroke) -> Unit
 ) {
     val latestCommit = rememberUpdatedState(onCommit)
 
@@ -53,8 +53,12 @@ fun DrawingCanvas(
             .clip(RoundedCornerShape(8.dp))
             .background(Color.White)
             .pointerInput(tool, color, brushSize, frameIndex, selectedLayerId) {
+                var drawingFrameIndex = frameIndex
+                var drawingLayerId = selectedLayerId
                 detectDragGestures(
                     onDragStart = { offset ->
+                        drawingFrameIndex = frameIndex
+                        drawingLayerId = selectedLayerId
                         currentPoints.clear()
                         currentPoints.add(
                             DrawingPoint(
@@ -94,6 +98,8 @@ fun DrawingCanvas(
                             }
                             val minCanvasSide = minOf(size.width, size.height).toFloat().coerceAtLeast(1f)
                             latestCommit.value(
+                                drawingFrameIndex,
+                                drawingLayerId,
                                 DrawingStroke(
                                     points = currentPoints.toList(),
                                     color = strokeColor,
