@@ -83,7 +83,7 @@ jobs:
           if [ -z "$BLUVA_KEYSTORE_BASE64" ]; then
             echo "::warning::Persistent signing is not configured. This APK uses a temporary debug key and cannot reliably update a previous CI build."
           fi
-          gradle assembleDebug \
+          gradle testDebugUnitTest assembleDebug \
             --stacktrace \
             --info \
             --warning-mode all \
