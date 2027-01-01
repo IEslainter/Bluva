@@ -44,8 +44,17 @@ fun Timeline(
     onLockLayer: () -> Unit,
     onOpacityLayer: (Float) -> Unit,
     onDepthLayer: (Float) -> Unit,
-    onDeleteLayer: () -> Unit
+    onDeleteLayer: () -> Unit,
+    onionEnabled: Boolean,
+    onionPrevious: Int,
+    onionNext: Int,
+    onionOpacity: Float,
+    onOnionEnabled: (Boolean) -> Unit,
+    onOnionPrevious: (Int) -> Unit,
+    onOnionNext: (Int) -> Unit,
+    onOnionOpacity: (Float) -> Unit
 ) {
+    var showOnionOptions by androidx.compose.runtime.remember(project.id) { androidx.compose.runtime.mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
             .background(panel).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp)
@@ -76,6 +85,29 @@ fun Timeline(
             }
         }
 
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            TextButton(onClick = { showOnionOptions = !showOnionOptions }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                Text(if (showOnionOptions) "ONION ▾" else "ONION ▸", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Switch(checked = onionEnabled, onCheckedChange = onOnionEnabled, modifier = Modifier.height(25.dp))
+            Text(if (onionEnabled) "Activado" else "Desactivado", color = Color(0xFF8999AB), fontSize = 8.sp)
+        }
+        if (showOnionOptions) {
+            Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Anteriores: $onionPrevious", color = textMain, fontSize = 8.sp)
+                    Slider(value = onionPrevious.toFloat(), onValueChange = { onOnionPrevious(it.toInt()) }, valueRange = 0f..4f, steps = 3, modifier = Modifier.weight(1f))
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Siguientes: $onionNext", color = textMain, fontSize = 8.sp)
+                    Slider(value = onionNext.toFloat(), onValueChange = { onOnionNext(it.toInt()) }, valueRange = 0f..4f, steps = 3, modifier = Modifier.weight(1f))
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Opacidad ${(onionOpacity * 100).toInt()}%", color = textMain, fontSize = 8.sp)
+                    Slider(value = onionOpacity, onValueChange = onOnionOpacity, valueRange = 0.05f..0.8f, modifier = Modifier.weight(1f))
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth().heightIn(max = 112.dp)) {
             Column(
                 Modifier.width(78.dp).padding(end = 4.dp).verticalScroll(rememberScrollState()),
