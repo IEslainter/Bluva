@@ -38,10 +38,11 @@ fun RigLibraryScreen(
     var newName by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
     val selected = draft ?: rigs.firstOrNull { it.id == selectedId }
-    val groupedRigs = rigs.filter { rig ->
-        searchText.isBlank() || rig.name.contains(searchText, true) ||
-            rig.folderPath.contains(searchText, true) || rig.tags.any { it.contains(searchText, true) }
-    }.groupBy { it.folderPath.trim().ifBlank { "Sin carpeta" } }.toSortedMap()
+    val groupedRigs = rigs.map { rig -> rig.copy(folderPath = RigFolderPath.normalize(rig.folderPath)) }
+        .filter { rig ->
+            searchText.isBlank() || rig.name.contains(searchText, true) ||
+                rig.folderPath.contains(searchText, true) || rig.tags.any { it.contains(searchText, true) }
+        }.groupBy { it.folderPath.ifBlank { "Sin carpeta" } }.toSortedMap()
 
     Column(Modifier.fillMaxSize().background(bg).padding(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -214,7 +215,7 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
             OutlinedTextField(value = rig.name, onValueChange = { onChange(rig.copy(name = it)) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre del personaje") }, singleLine = true)
             OutlinedTextField(
                 value = rig.folderPath,
-                onValueChange = { onChange(rig.copy(folderPath = it.trimStart('/').replace("//", "/"))) },
+                onValueChange = { onChange(rig.copy(folderPath = RigFolderPath.normalize(it))) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Carpeta (ej. Personajes/Principales)") },
                 singleLine = true
