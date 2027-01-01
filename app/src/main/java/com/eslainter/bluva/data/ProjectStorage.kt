@@ -1,4 +1,6 @@
-package com.eslainter.bluva
+package com.eslainter.bluva.data
+
+import com.eslainter.bluva.*
 
 import com.eslainter.bluva.data.AnimationFrame
 import com.eslainter.bluva.data.AnimationProject
