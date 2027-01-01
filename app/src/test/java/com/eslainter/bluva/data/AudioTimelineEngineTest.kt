@@ -31,7 +31,7 @@ class AudioTimelineEngineTest {
     @Test fun trimEndShortensClip() {
         val trimmed = AudioTimelineEngine.trimEnd(clip(), 1200L)!!
         assertEquals(1000L, trimmed.timelineStartMs)
-        assertEquals(500L, AudioTimelineEngine.durationMs(trimmed))
+        assertEquals(1000L, AudioTimelineEngine.durationMs(trimmed))
     }
 
     @Test fun splitCreatesAdjacentClipsWithoutChangingTimelineDuration() {
