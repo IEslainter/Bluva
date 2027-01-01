@@ -46,7 +46,7 @@ fun AnimationEditor(
                 onFrame = { frameIndex ->
                     selectedFrame = frameIndex
                 }
-            }
+            )
         } else {
             animationEngine.stop()
         }
