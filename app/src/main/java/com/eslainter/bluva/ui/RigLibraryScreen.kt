@@ -1,5 +1,12 @@
 package com.eslainter.bluva.ui
 
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import java.io.ByteArrayOutputStream
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -116,6 +123,52 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
     val maxPreviewFrame = maxOf(60, rig.parts.flatMap { it.keyframes }.maxOfOrNull { it.frame } ?: 0)
     val evaluatedPreview = RigAnimationEngine.evaluate(rig, previewFrame.toInt(), interpolation)
     var selectedPartId by remember(rig.id) { mutableStateOf(rig.parts.firstOrNull()?.id) }
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 8 * 1024 * 1024) { "La imagen supera 8 MB" }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: error("No se pudo leer la imagen")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                require(bounds.outWidth in 1..4096 && bounds.outHeight in 1..4096) { "Dimensiones de imagen no compatibles" }
+                require(bounds.outWidth.toLong() * bounds.outHeight.toLong() <= 16_000_000L) { "La imagen tiene demasiados píxeles" }
+                val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                val target = rig.parts.firstOrNull { it.id == selectedPartId }
+                if (target == null) {
+                    val part = RigPart(
+                        name = "Dibujo importado",
+                        imageDataBase64 = encoded,
+                        imageWidth = bounds.outWidth,
+                        imageHeight = bounds.outHeight
+                    )
+                    onChange(rig.copy(parts = rig.parts + part))
+                    selectedPartId = part.id
+                } else {
+                    onChange(rig.copy(parts = rig.parts.map { part ->
+                        if (part.id == target.id) part.copy(
+                            imageDataBase64 = encoded,
+                            imageWidth = bounds.outWidth,
+                            imageHeight = bounds.outHeight
+                        ) else part
+                    }))
+                }
+            }.onFailure { error ->
+                android.widget.Toast.makeText(context, error.message ?: "No se pudo importar la imagen", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val selectedPart = rig.parts.firstOrNull { it.id == selectedPartId }
     var pivotX by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.pivot?.x ?: 0f) }
     var pivotY by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.pivot?.y ?: 0f) }
@@ -133,6 +186,18 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
         }
         item {
             ModuleCard("Lienzo del personaje", "Toca una pieza para seleccionarla y arrástrala para moverla.") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { imagePicker.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }) {
+                        Text("Importar dibujo")
+                    }
+                    if (selectedPart?.imageDataBase64 != null) {
+                        OutlinedButton(onClick = {
+                            onChange(rig.copy(parts = rig.parts.map { part ->
+                                if (part.id == selectedPart.id) part.copy(imageDataBase64 = null, imageWidth = 0, imageHeight = 0) else part
+                            }))
+                        }) { Text("Quitar imagen") }
+                    }
+                }
                 RigCanvas(
                     rig = rig,
                     selectedPartId = selectedPartId,
@@ -234,7 +299,7 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                     selectedPart.mesh.vertices.forEachIndexed { index, vertex ->
                         Text("Vértice ${index + 1} · X ${vertex.position.x.toInt()} · Y ${vertex.position.y.toInt()}", color = Color.Gray, fontSize = 9.sp)
                     }
-                    Text("La malla base se genera en una cuadrícula 3×3. La edición directa de vértices en el lienzo se integrará en la siguiente etapa.", color = Color.Gray, fontSize = 9.sp)
+                    Text("La malla base se genera en una cuadrícula 3×3. Puedes seleccionar y mover sus vértices en el lienzo; la deformación real del dibujo aún está pendiente.", color = Color.Gray, fontSize = 9.sp)
                 } else Text("Añade y selecciona una pieza para crear su malla.", color = Color.Gray, fontSize = 10.sp)
             }
         }
