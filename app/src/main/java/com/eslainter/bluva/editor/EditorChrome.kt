@@ -60,7 +60,7 @@ fun ToolRail(
             .background(panel).padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea", "Rectángulo", "Elipse").forEach {
+        listOf("Lápiz", "Pincel", "Borrador").forEach {
             ToolButton(it, selectedTool == it) { onTool(it) }
         }
         Divider(color = panel2)
