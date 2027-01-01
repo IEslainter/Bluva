@@ -44,7 +44,7 @@ fun ProjectHome(
         Triple("4:3", 1440, 1080)
     )
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF0D121B))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(bg)) {
         val compact = maxWidth < 620.dp
         val navWidth = if (compact) 104.dp else 154.dp
         val padding = if (compact) 10.dp else 16.dp
@@ -53,7 +53,7 @@ fun ProjectHome(
 
         Row(Modifier.fillMaxSize()) {
             Column(
-                Modifier.width(navWidth).fillMaxHeight().background(Color(0xFF121B28))
+                Modifier.width(navWidth).fillMaxHeight().background(panel)
                     .padding(horizontal = if (compact) 7.dp else 11.dp, vertical = 14.dp)
             ) {
                 Text("BLUVA", color = accent, fontSize = if (compact) 20.sp else 23.sp, fontWeight = FontWeight.ExtraBold)
@@ -77,7 +77,7 @@ fun ProjectHome(
                     Spacer(Modifier.height(3.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                Text("0.0.9", color = Color(0xFF9CB1C7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("0.0.10", color = Color(0xFF9CB1C7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("2D workspace", color = Color(0xFF65788D), fontSize = 8.sp)
             }
 
@@ -95,7 +95,7 @@ fun ProjectHome(
                                 "Preferencias" -> "Preferencias"
                                 else -> "Tu espacio"
                             },
-                            color = Color(0xFFE8F0F8), fontSize = if (compact) 17.sp else 20.sp,
+                            color = textMain, fontSize = if (compact) 17.sp else 20.sp,
                             fontWeight = FontWeight.Bold, maxLines = 1
                         )
                         Text("Organiza tus escenas y continúa animando.", color = Color(0xFF8292A5), fontSize = 9.sp)
@@ -186,7 +186,7 @@ fun ProjectHome(
                         if (selectedSection == "Inicio" && query.isBlank() && featured != null) {
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
-                                    .background(Color(0xFF172638)).clickable { onOpen(featured) }.padding(13.dp)
+                                    .background(panel).clickable { onOpen(featured) }.padding(13.dp)
                             ) {
                                 Text("CONTINUAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(5.dp))
@@ -212,12 +212,12 @@ fun ProjectHome(
                         ) {
                             items(cards, key = { it.id }) { project ->
                                 Column(
-                                    Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFF172231))
+                                    Modifier.clip(RoundedCornerShape(9.dp)).background(panel)
                                         .clickable { onOpen(project) }.padding(8.dp)
                                 ) {
                                     Box(
                                         Modifier.fillMaxWidth().height(if (compact) 66.dp else 78.dp)
-                                            .clip(RoundedCornerShape(7.dp)).background(Color(0xFF223449)),
+                                            .clip(RoundedCornerShape(7.dp)).background(panel2),
                                         contentAlignment = androidx.compose.ui.Alignment.Center
                                     ) {
                                         Text("BLUVA", color = Color(0xFF6688A8), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
