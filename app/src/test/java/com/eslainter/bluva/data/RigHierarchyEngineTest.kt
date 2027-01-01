@@ -40,6 +40,20 @@ class RigHierarchyEngineTest {
     }
 
     @Test
+    fun convertsWorldRotationToLocalRotationForChild() {
+        val parent = RigPart(id = "body", transform = RigTransform(rotation = 35f))
+        val child = RigPart(id = "arm", parentId = "body", transform = RigTransform(rotation = 15f))
+        val rig = RigCharacter(parts = listOf(parent, child))
+        assertEquals(40f, RigHierarchyEngine.localRotationForWorld(rig, "arm", 75f), 0.001f)
+    }
+
+    @Test
+    fun rootWorldRotationIsAlreadyLocalRotation() {
+        val rig = RigCharacter(parts = listOf(RigPart(id = "root")))
+        assertEquals(75f, RigHierarchyEngine.localRotationForWorld(rig, "root", 75f), 0.001f)
+    }
+
+    @Test
     fun rejectsSelfParentingAndCycles() {
         val root = RigPart(id = "root")
         val child = RigPart(id = "child", parentId = "root")
