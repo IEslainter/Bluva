@@ -3,6 +3,7 @@ package com.eslainter.bluva.editor
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -230,7 +231,7 @@ fun AnimationEditor(
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea", "Rectángulo", "Elipse").forEach {
-                            ToolButton(it, selectedTool == it) { selectedTool = it }
+                            ToolButton(it, selectedTool == it) { selectedTool = it; publishProject(liveProject.copy(selectedTool = it)) }
                         }
                         ToolButton("Undo", false, ::undo)
                         ToolButton("Redo", false, ::redo)
@@ -406,73 +407,7 @@ fun AnimationEditor(
                     )
                 }
             }
-        } else {
-            Column(Modifier.fillMaxSize().padding(6.dp)) {
-                EditorTopBar(project, onBack, { showFps = true }, { showSettings = true })
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea", "Rectángulo", "Elipse").forEach {
-                        ToolButton(it, selectedTool == it) {
-                            selectedTool = it
-                            onChange(project.copy(selectedTool = it))
-                        }
-                    }
-                    ToolButton("Undo", false, ::undo)
-                    ToolButton("Redo", false, ::redo)
-                }
-                DrawingCanvas(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp),
-                    layers = safeLayers,
-                    frameIndex = frameIndex,
-                    selectedLayerId = currentLayer.id,
-                    onion = project.onionSkin,
-                    onionPrevious = project.onionPrevious,
-                    onionNext = project.onionNext,
-                    onionOpacity = project.onionOpacity,
-                    tool = selectedTool,
-                    color = selectedColor,
-                    brushSize = brushSize,
-                    cameraZoom = project.cameraZoom,
-                    cameraOffsetX = project.cameraOffsetX,
-                    cameraOffsetY = project.cameraOffsetY,
-                    showGrid = project.showGrid,
-                    currentPoints = currentPoints,
-                    onCommit = ::commitStroke
-                )
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Pincel ${brushSize.toInt()}", color = textMain, fontSize = 9.sp)
-                    Slider(
-                        value = brushSize,
-                        onValueChange = { brushSize = it; onChange(project.copy(brushSize = it)) },
-                        valueRange = 0.5f..60f,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = { showSettings = true }, contentPadding = PaddingValues(2.dp)) {
-                        Text("Ajustes", fontSize = 10.sp)
-                    }
-                    TextButton(onClick = { showFps = true }, contentPadding = PaddingValues(2.dp)) {
-                        Text("${project.fps} FPS", fontSize = 10.sp)
-                    }
-                    TextButton(onClick = { playing = !playing }, contentPadding = PaddingValues(2.dp)) {
-                        Text(if (playing) "Pausa" else "Play", fontSize = 10.sp)
-                    }
-                }
-                ColorPalette(selectedColor) {
-                    selectedColor = it
-                    onChange(project.copy(selectedColor = it))
-                }
-                Timeline(
-                    project, safeLayers, currentLayer.id, frameIndex,
-                    { selectedFrame = it; playing = false },
-                    { selectedLayerId = it }, ::addLayer,
-                    { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
-                )
-            }
         }
-    }
-
     if (showFps) {
         var fpsValue by remember(project.fps) { mutableFloatStateOf(project.fps.toFloat()) }
         AlertDialog(
