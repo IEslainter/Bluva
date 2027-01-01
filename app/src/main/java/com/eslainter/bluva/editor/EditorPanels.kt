@@ -58,7 +58,7 @@ fun LayerStrip(
         layers.forEachIndexed { index, layer ->
             Row(
                 Modifier.clip(RoundedCornerShape(8.dp))
-                    .background(if (layer.id == selectedLayerId) Color(0xFF315D86) else panel)
+                    .background(if (layer.id == selectedLayerId) accent else panel)
                     .clickable { onSelect(layer.id) }
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
