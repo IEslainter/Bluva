@@ -221,9 +221,10 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                     selectedPartId = selectedPartId,
                     onSelectPart = { selectedPartId = it },
                     onMovePart = { partId, position ->
+                        val localPosition = RigHierarchyEngine.localPositionForWorld(evaluatedRig, partId, position)
                         onChange(rig.copy(parts = rig.parts.map { part ->
                             if (part.id == partId) part.copy(
-                                transform = part.transform.copy(position = position)
+                                transform = part.transform.copy(position = localPosition)
                             ) else part
                         }))
                     },
