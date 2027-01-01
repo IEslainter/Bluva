@@ -23,8 +23,8 @@ android {
         applicationId = "com.eslainter.bluva"
         minSdk = 23
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.1.0"
+        versionCode = 10
+        versionName = "0.1.1"
     }
 
     signingConfigs {
