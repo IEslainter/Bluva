@@ -607,7 +607,7 @@ fun AnimationEditor(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    listOf("Lápiz", "Pincel", "Marcador", "Borrador").forEach {
+                    listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea").forEach {
                         ToolButton(it, selectedTool == it) { selectedTool = it }
                     }
                     ToolButton("Deshacer", false) {
@@ -730,7 +730,7 @@ fun ToolRail(
             .padding(5.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        listOf("Lápiz", "Pincel", "Marcador", "Borrador").forEach {
+        listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea").forEach {
             ToolButton(it, selectedTool == it) { onTool(it) }
         }
         Divider(color = panel2)
@@ -797,9 +797,14 @@ fun DrawingCanvas(
                                 "Marcador" -> size * 2.5f
                                 else -> size
                             }
+                            val committedPoints = if (tool == "Línea" && currentPoints.size > 1) {
+                                listOf(currentPoints.first(), currentPoints.last())
+                            } else {
+                                currentPoints.toList()
+                            }
                             onCommit(
                                 DrawingStroke(
-                                    currentPoints.toList(),
+                                    committedPoints,
                                     strokeColor,
                                     strokeWidth,
                                     isEraser = tool == "Borrador"
