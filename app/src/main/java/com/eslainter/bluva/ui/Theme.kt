@@ -2,10 +2,12 @@ package com.eslainter.bluva.ui
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.googlefonts.Font
 import androidx.compose.ui.text.googlefonts.GoogleFont
+import androidx.compose.ui.text.googlefonts.R
 
 val bg = Color(0xFF10151E)
 val panel = Color(0xFF1A2330)
@@ -26,12 +28,37 @@ val palette = listOf(
     0xFF55C8C2.toInt()
 )
 
-// Fredoka is loaded from Google Fonts; Compose keeps a system fallback if the
-// downloadable font provider is unavailable on a device.
-val bluvaFontFamily = FontFamily(
-    Font(googleFont = GoogleFont("Fredoka"), weight = FontWeight.Normal),
-    Font(googleFont = GoogleFont("Fredoka"), weight = FontWeight.Medium),
-    Font(googleFont = GoogleFont("Fredoka"), weight = FontWeight.SemiBold),
-    Font(googleFont = GoogleFont("Fredoka"), weight = FontWeight.Bold)
+private val fredokaProvider = GoogleFont.Provider(
+    providerAuthority = "com.google.android.gms.fonts",
+    providerPackage = "com.google.android.gms",
+    certificates = R.array.com_google_android_gms_fonts_certs
 )
-val bluvaTypography = Typography(defaultFontFamily = bluvaFontFamily)
+private val fredoka = GoogleFont("Fredoka")
+
+val bluvaFontFamily = FontFamily(
+    Font(googleFont = fredoka, fontProvider = fredokaProvider, weight = FontWeight.Normal),
+    Font(googleFont = fredoka, fontProvider = fredokaProvider, weight = FontWeight.Medium),
+    Font(googleFont = fredoka, fontProvider = fredokaProvider, weight = FontWeight.SemiBold),
+    Font(googleFont = fredoka, fontProvider = fredokaProvider, weight = FontWeight.Bold)
+)
+
+private fun TextStyle.withBluvaFont() = copy(fontFamily = bluvaFontFamily)
+
+private val baseTypography = Typography()
+val bluvaTypography = baseTypography.copy(
+    displayLarge = baseTypography.displayLarge.withBluvaFont(),
+    displayMedium = baseTypography.displayMedium.withBluvaFont(),
+    displaySmall = baseTypography.displaySmall.withBluvaFont(),
+    headlineLarge = baseTypography.headlineLarge.withBluvaFont(),
+    headlineMedium = baseTypography.headlineMedium.withBluvaFont(),
+    headlineSmall = baseTypography.headlineSmall.withBluvaFont(),
+    titleLarge = baseTypography.titleLarge.withBluvaFont(),
+    titleMedium = baseTypography.titleMedium.withBluvaFont(),
+    titleSmall = baseTypography.titleSmall.withBluvaFont(),
+    bodyLarge = baseTypography.bodyLarge.withBluvaFont(),
+    bodyMedium = baseTypography.bodyMedium.withBluvaFont(),
+    bodySmall = baseTypography.bodySmall.withBluvaFont(),
+    labelLarge = baseTypography.labelLarge.withBluvaFont(),
+    labelMedium = baseTypography.labelMedium.withBluvaFont(),
+    labelSmall = baseTypography.labelSmall.withBluvaFont()
+)
