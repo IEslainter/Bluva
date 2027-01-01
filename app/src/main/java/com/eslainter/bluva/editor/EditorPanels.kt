@@ -3,6 +3,7 @@ package com.eslainter.bluva.editor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -160,7 +161,7 @@ fun PropertiesPanel(
 ) {
     Column(
         Modifier.width(172.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp))
-            .background(panel).padding(9.dp),
+            .background(panel).verticalScroll(rememberScrollState()).padding(9.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Text("HERRAMIENTAS", color = Color.Gray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
