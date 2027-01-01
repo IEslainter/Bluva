@@ -86,7 +86,7 @@ internal fun RigCanvas(
                         }
                     }
                 }
-                .pointerInput(selectedPartId) {
+                .pointerInput(selectedPartId, selectedVertexId) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
                         val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.visible && !it.locked }
@@ -214,7 +214,7 @@ internal fun RigCanvas(
                 }
                 val origin = center + Offset(part.transform.position.x, part.transform.position.y)
                 val selected = part.id == selectedPartId
-                if (part.strokes.isEmpty()) {
+                if (part.strokes.isEmpty() && part.imageDataBase64 == null) {
                     drawCircle(
                         color = if (selected) Color(0xFF55B8FF) else Color(0xFF8C9AA5),
                         radius = if (selected) 21f else 16f,
