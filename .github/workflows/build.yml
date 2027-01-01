@@ -3,7 +3,7 @@ name: Bluva - Build and Diagnostics
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/bluva-0.0.6-animation-engine]
   workflow_dispatch:
 
 permissions:
