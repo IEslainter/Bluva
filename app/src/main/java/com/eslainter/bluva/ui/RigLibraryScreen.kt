@@ -119,6 +119,9 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
     val selectedPart = rig.parts.firstOrNull { it.id == selectedPartId }
     var pivotX by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.pivot?.x ?: 0f) }
     var pivotY by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.pivot?.y ?: 0f) }
+    var rotation by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.transform?.rotation ?: 0f) }
+    var scaleX by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.transform?.scaleX ?: 1f) }
+    var scaleY by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.transform?.scaleY ?: 1f) }
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -185,6 +188,20 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                     Text("Pivote Y: ${pivotY.toInt()}", color = textMain, fontSize = 10.sp)
                     Slider(value = pivotY, onValueChange = { pivotY = it }, valueRange = -500f..500f)
                     Button(onClick = { onChange(rig.copy(parts = rig.parts.map { if (it.id == selectedPart.id) it.copy(pivot = RigVector(pivotX, pivotY)) else it })) }) { Text("Aplicar pivote") }
+                    Divider(color = Color.Gray.copy(alpha = .2f))
+                    Text("Rotación: ${rotation.toInt()}°", color = textMain, fontSize = 10.sp)
+                    Slider(value = rotation, onValueChange = { rotation = it }, valueRange = -180f..180f)
+                    Text("Escala horizontal: ${"%.2f".format(scaleX)}", color = textMain, fontSize = 10.sp)
+                    Slider(value = scaleX, onValueChange = { scaleX = it }, valueRange = 0.1f..3f)
+                    Text("Escala vertical: ${"%.2f".format(scaleY)}", color = textMain, fontSize = 10.sp)
+                    Slider(value = scaleY, onValueChange = { scaleY = it }, valueRange = 0.1f..3f)
+                    Button(onClick = {
+                        onChange(rig.copy(parts = rig.parts.map { part ->
+                            if (part.id == selectedPart.id) part.copy(
+                                transform = part.transform.copy(rotation = rotation, scaleX = scaleX, scaleY = scaleY)
+                            ) else part
+                        }))
+                    }) { Text("Aplicar transformación") }
                 }
                 OutlinedTextField(value = jointName, onValueChange = { jointName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre de articulación") }, singleLine = true)
                 val candidates = rig.parts.filter { it.id != selectedPartId }
