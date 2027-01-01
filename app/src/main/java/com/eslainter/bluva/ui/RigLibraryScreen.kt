@@ -129,6 +129,26 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
             }
         }
         item {
+            ModuleCard("Lienzo del personaje", "Toca una pieza para seleccionarla y arrástrala para moverla.") {
+                RigCanvas(
+                    rig = rig,
+                    selectedPartId = selectedPartId,
+                    onSelectPart = { selectedPartId = it },
+                    onMovePart = { partId, position ->
+                        onChange(rig.copy(parts = rig.parts.map { part ->
+                            if (part.id == partId) part.copy(
+                                transform = part.transform.copy(position = position)
+                            ) else part
+                        }))
+                    }
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Pieza: ${selectedPart?.name ?: "ninguna"}", color = accent, fontSize = 10.sp)
+                    Text("Arrastre directo · escala 1:1", color = Color.Gray, fontSize = 9.sp)
+                }
+            }
+        }
+        item {
             ModuleCard("01 · Piezas y jerarquía", "${rig.parts.size} piezas") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = partName, onValueChange = { partName = it }, modifier = Modifier.weight(1f), label = { Text("Nueva pieza") }, singleLine = true)
