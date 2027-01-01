@@ -230,7 +230,7 @@ fun AnimationEditor(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
-                        listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea", "Rectángulo", "Elipse").forEach {
+                        listOf("Lápiz", "Pincel", "Borrador").forEach {
                             ToolButton(it, selectedTool == it) { selectedTool = it; publishProject(liveProject.copy(selectedTool = it)) }
                         }
                         ToolButton("Undo", false, ::undo)
@@ -252,6 +252,7 @@ fun AnimationEditor(
                         tool = selectedTool,
                         color = selectedColor,
                         brushSize = brushSize,
+                        stabilizer = project.stabilizer,
                         cameraZoom = project.cameraZoom,
                         cameraOffsetX = project.cameraOffsetX,
                         cameraOffsetY = project.cameraOffsetY,
@@ -283,6 +284,8 @@ fun AnimationEditor(
                             onColor = { selectedColor = it; publishProject(liveProject.copy(selectedColor = it)) },
                             brushSize = brushSize,
                             onBrushSize = { brushSize = it; publishProject(liveProject.copy(brushSize = it)) },
+                            stabilizer = project.stabilizer,
+                            onStabilizer = { publishProject(liveProject.copy(stabilizer = it.coerceIn(0, 100))) },
                             onion = project.onionSkin,
                             onOnion = { publishProject(liveProject.copy(onionSkin = it)) },
                             onionPrevious = project.onionPrevious,
@@ -363,6 +366,7 @@ fun AnimationEditor(
                     tool = selectedTool,
                     color = selectedColor,
                     brushSize = brushSize,
+                    stabilizer = project.stabilizer,
                     cameraZoom = project.cameraZoom,
                     cameraOffsetX = project.cameraOffsetX,
                     cameraOffsetY = project.cameraOffsetY,
@@ -374,6 +378,8 @@ fun AnimationEditor(
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text("Pincel ${brushSize.toInt()}", color = textMain, fontSize = 9.sp)
                         Slider(value = brushSize, onValueChange = { brushSize = it; publishProject(liveProject.copy(brushSize = it)) }, valueRange = 0.5f..60f, modifier = Modifier.weight(1f))
+                        Text("Estab. ${project.stabilizer}%", color = textMain, fontSize = 9.sp)
+                        Slider(value = project.stabilizer.toFloat(), onValueChange = { publishProject(liveProject.copy(stabilizer = it.toInt())) }, valueRange = 0f..100f, modifier = Modifier.weight(1f))
                         TextButton(onClick = { showSettings = true }, contentPadding = PaddingValues(2.dp)) { Text("Ajustes", fontSize = 10.sp) }
                         TextButton(onClick = { showFps = true }, contentPadding = PaddingValues(2.dp)) { Text("${project.fps} FPS", fontSize = 10.sp) }
                         TextButton(onClick = { playing = !playing }, contentPadding = PaddingValues(2.dp)) { Text(if (playing) "Pausa" else "Play", fontSize = 10.sp) }
