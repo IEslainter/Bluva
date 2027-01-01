@@ -85,7 +85,7 @@ object RigAnimationEngine {
                 transform = state.transform,
                 depth = state.depth,
                 visible = state.visible,
-                variants = if (state.variantId == null) part.variants else part.variants
+                strokes = state.variantId?.let { id -> part.variants.firstOrNull { it.id == id }?.strokes } ?: part.strokes
             )
         })
     }
