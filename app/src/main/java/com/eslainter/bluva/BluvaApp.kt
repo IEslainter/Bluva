@@ -18,7 +18,6 @@ import com.eslainter.bluva.ui.bg
 import com.eslainter.bluva.ui.bluvaTypography
 import com.eslainter.bluva.ui.applyBluvaAppearance
 import com.eslainter.bluva.ui.accent
-import com.eslainter.bluva.ui.bg
 import com.eslainter.bluva.ui.panel
 import com.eslainter.bluva.ui.textMain
 import kotlinx.coroutines.Dispatchers
