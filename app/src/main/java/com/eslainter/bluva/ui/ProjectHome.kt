@@ -57,18 +57,18 @@ fun ProjectHome(
                     .padding(horizontal = if (compact) 7.dp else 11.dp, vertical = 14.dp)
             ) {
                 Text("BLUVA", color = accent, fontSize = if (compact) 20.sp else 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("ANIMATION", color = Color(0xFF78899D), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Text("ANIMATION", color = Color.Gray, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(22.dp))
                 listOf("Inicio", "Biblioteca", "Proyectos", "Preferencias").forEach { section ->
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
-                            .background(if (selectedSection == section) Color(0xFF20364D) else Color.Transparent)
+                            .background(if (selectedSection == section) panel2 else Color.Transparent)
                             .clickable { selectedSection = section }
                             .padding(horizontal = 7.dp, vertical = if (compact) 9.dp else 10.dp)
                     ) {
                         Text(
                             if (compact && section == "Preferencias") "Ajustes" else section,
-                            color = if (selectedSection == section) accent else Color(0xFFB4C0CE),
+                            color = if (selectedSection == section) accent else textMain,
                             fontSize = if (compact) 10.sp else 11.sp,
                             fontWeight = if (selectedSection == section) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1
@@ -77,8 +77,8 @@ fun ProjectHome(
                     Spacer(Modifier.height(3.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                Text("0.0.10", color = Color(0xFF9CB1C7), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("2D workspace", color = Color(0xFF65788D), fontSize = 8.sp)
+                Text("0.0.10", color = textMain, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("2D workspace", color = Color.Gray, fontSize = 8.sp)
             }
 
             Column(Modifier.weight(1f).fillMaxHeight().padding(padding)) {
@@ -98,7 +98,7 @@ fun ProjectHome(
                             color = textMain, fontSize = if (compact) 17.sp else 20.sp,
                             fontWeight = FontWeight.Bold, maxLines = 1
                         )
-                        Text("Organiza tus escenas y continúa animando.", color = Color(0xFF8292A5), fontSize = 9.sp)
+                        Text("Organiza tus escenas y continúa animando.", color = Color.Gray, fontSize = 9.sp)
                     }
                     Button(
                         onClick = { showCreate = true },
@@ -163,12 +163,12 @@ fun ProjectHome(
                     OutlinedTextField(
                         value = query, onValueChange = { query = it },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                        placeholder = { Text("Buscar proyectos...", fontSize = 11.sp, color = Color(0xFF708196)) },
+                        placeholder = { Text("Buscar proyectos...", fontSize = 11.sp, color = Color.Gray) },
                         singleLine = true, textStyle = MaterialTheme.typography.bodySmall,
                         shape = RoundedCornerShape(8.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color(0xFFE8F0F8), unfocusedTextColor = Color(0xFFE8F0F8),
-                            focusedBorderColor = accent, unfocusedBorderColor = Color(0xFF2A394A), cursorColor = accent
+                            focusedBorderColor = accent, unfocusedBorderColor = panel2, cursorColor = accent
                         )
                     )
                     Spacer(Modifier.height(12.dp))
@@ -177,7 +177,7 @@ fun ProjectHome(
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(if (query.isBlank()) "Todavía no hay proyectos" else "Sin resultados", color = Color(0xFFE8F0F8), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(6.dp))
-                                Text("Crea un proyecto para comenzar.", color = Color(0xFF8191A4), fontSize = 10.sp)
+                                Text("Crea un proyecto para comenzar.", color = Color.Gray, fontSize = 10.sp)
                                 Spacer(Modifier.height(10.dp))
                                 Button(onClick = { showCreate = true }) { Text("Crear proyecto", fontSize = 10.sp) }
                             }
@@ -190,8 +190,8 @@ fun ProjectHome(
                             ) {
                                 Text("CONTINUAR", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(5.dp))
-                                Text(featured.name, color = Color(0xFFF0F5FA), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                Text("${featured.frames.size} fotogramas · ${featured.fps} FPS", color = Color(0xFF9AAABD), fontSize = 9.sp)
+                                Text(featured.name, color = textMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("${featured.frames.size} fotogramas · ${featured.fps} FPS", color = Color.Gray, fontSize = 9.sp)
                                 Spacer(Modifier.height(6.dp))
                                 Text("Abrir proyecto  →", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
@@ -199,7 +199,7 @@ fun ProjectHome(
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(if (selectedSection == "Biblioteca") "Todos los proyectos" else "Proyectos recientes", color = Color(0xFFE8F0F8), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text("${filtered.size}", color = Color(0xFF8292A5), fontSize = 9.sp)
+                            Text("${filtered.size}", color = Color.Gray, fontSize = 9.sp)
                         }
                         Spacer(Modifier.height(8.dp))
                         val cards = if (selectedSection == "Inicio" && query.isBlank()) filtered.drop(1) else filtered
@@ -220,11 +220,11 @@ fun ProjectHome(
                                             .clip(RoundedCornerShape(7.dp)).background(panel2),
                                         contentAlignment = androidx.compose.ui.Alignment.Center
                                     ) {
-                                        Text("BLUVA", color = Color(0xFF6688A8), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text("BLUVA", color = accent, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                                     }
                                     Spacer(Modifier.height(7.dp))
                                     Text(project.name, color = Color(0xFFE8F0F8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text("${project.frames.size} frames · ${project.fps} FPS", color = Color(0xFF8292A5), fontSize = 8.sp)
+                                    Text("${project.frames.size} frames · ${project.fps} FPS", color = Color.Gray, fontSize = 8.sp)
                                     TextButton(onClick = { deleteTarget = project }, contentPadding = PaddingValues(0.dp)) {
                                         Text("Eliminar", color = Color(0xFFFF9292), fontSize = 9.sp)
                                     }
@@ -261,7 +261,7 @@ fun ProjectHome(
                             }
                         }
                     }
-                    Text("Podrás configurar la cuadrícula y el onion skin dentro del editor.", color = Color(0xFF8796A8), fontSize = 10.sp)
+                    Text("Podrás configurar la cuadrícula y el onion skin dentro del editor.", color = Color.Gray, fontSize = 10.sp)
                 }
             },
             confirmButton = {
