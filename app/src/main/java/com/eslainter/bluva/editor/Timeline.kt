@@ -37,7 +37,14 @@ fun Timeline(
     onAdd: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
-    onExposureChange: (Int) -> Unit
+    onExposureChange: (Int) -> Unit,
+    selectedLayer: AnimationLayer?,
+    onRenameLayer: (String) -> Unit,
+    onVisibilityLayer: () -> Unit,
+    onLockLayer: () -> Unit,
+    onOpacityLayer: (Float) -> Unit,
+    onDepthLayer: (Float) -> Unit,
+    onDeleteLayer: () -> Unit
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
@@ -131,6 +138,15 @@ fun Timeline(
                 }
             }
         }
+        LayerProperties(
+            layer = selectedLayer,
+            onRename = onRenameLayer,
+            onVisibility = onVisibilityLayer,
+            onLock = onLockLayer,
+            onOpacity = onOpacityLayer,
+            onDepth = onDepthLayer,
+            onDelete = onDeleteLayer
+        )
     }
 }
 
