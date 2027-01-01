@@ -54,3 +54,12 @@ val palette = listOf(
     0xFF9B72CF.toInt(),
     0xFFFFFFFF.toInt()
 )
+
+fun Color.toArgbCompat(): Int {
+    return android.graphics.Color.argb(
+        (alpha * 255).toInt(),
+        (red * 255).toInt(),
+        (green * 255).toInt(),
+        (blue * 255).toInt()
+    )
+}
