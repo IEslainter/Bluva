@@ -262,7 +262,7 @@ object ProjectStorage {
                                 for (i in 0 until clips.length()) {
                                     val item = clips.optJSONObject(i) ?: continue
                                     val start = item.optLong("sourceStartMs", 0L).coerceAtLeast(0L)
-                                    add(AudioClip(
+                                    val clip = AudioClip(
                                         id = item.optString("id").ifBlank { "audio_$i" },
                                         name = item.optString("name", "Audio"),
                                         uri = item.optString("uri"),
@@ -271,7 +271,8 @@ object ProjectStorage {
                                         sourceEndMs = item.optLong("sourceEndMs", start + 1L).coerceAtLeast(start + 1L),
                                         volume = item.optDouble("volume", 1.0).toFloat().coerceIn(0f, 1f),
                                         muted = item.optBoolean("muted", false)
-                                    ).takeIf { it.uri.isNotBlank() })
+                                    )
+                                    if (clip.uri.isNotBlank()) add(clip)
                                 }
                             }
                         } ?: emptyList(),
