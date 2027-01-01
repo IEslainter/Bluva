@@ -49,6 +49,7 @@ data class AnimationProject(
     val cameraOffsetX: Float = 0f,
     val cameraOffsetY: Float = 0f,
     val playbackMode: String = "LOOP",
+    val playbackStartFrame: Int = 0,
     val canvasWidth: Int = 1920,
     val canvasHeight: Int = 1080,
     val showGrid: Boolean = false,
