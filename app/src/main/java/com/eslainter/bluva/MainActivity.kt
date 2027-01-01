@@ -207,11 +207,12 @@ fun BluvaApp() {
             if (active == null) {
                 ProjectHome(
                     projects = projects,
-                    onCreate = { name ->
+                    onCreate = { name, fps ->
                         save(
                             AnimationProject(
                                 UUID.randomUUID().toString(),
-                                name
+                                name,
+                                fps = fps
                             )
                         )
                     },
@@ -235,10 +236,17 @@ fun BluvaApp() {
 @Composable
 fun ProjectHome(
     projects: List<AnimationProject>,
-    onCreate: (String) -> Unit,
+    onCreate: (String, Int) -> Unit,
     onOpen: (AnimationProject) -> Unit,
     onDelete: (AnimationProject) -> Unit
 ) {
+    val context = LocalContext.current
+    var defaultFps by remember {
+        mutableIntStateOf(
+            context.getSharedPreferences("bluva_settings", android.content.Context.MODE_PRIVATE)
+                .getInt("default_fps", 12).coerceIn(1, 60)
+        )
+    }
     var showCreate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -288,7 +296,7 @@ fun ProjectHome(
                     .background(Color(0xFF1A2736)).padding(12.dp)
             ) {
                 Column {
-                    Text("BLUVA 0.0.4", color = Color(0xFF9CB1C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("BLUVA 0.0.5", color = Color(0xFF9CB1C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("2D animation workspace", color = Color(0xFF65788D), fontSize = 9.sp)
                 }
             }
@@ -343,14 +351,36 @@ fun ProjectHome(
 
             Spacer(Modifier.height(22.dp))
             if (selectedSection == "Preferencias") {
-                Box(
+                Column(
                     Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
                         .background(Color(0xFF172231)).padding(22.dp)
                 ) {
-                    Column {
-                        Text("Preferencias", color = Color(0xFFE8F0F8), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        Text("La configuración de Bluva estará disponible aquí.", color = Color(0xFF91A1B4), fontSize = 13.sp)
+                    Text("Preferencias generales", color = Color(0xFFE8F0F8), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Ajustes predeterminados para tus nuevos proyectos.", color = Color(0xFF91A1B4), fontSize = 13.sp)
+                    Spacer(Modifier.height(26.dp))
+                    Text("Velocidad predeterminada", color = Color(0xFFE8F0F8), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("$defaultFps FPS", color = accent, fontSize = 13.sp)
+                    Slider(
+                        value = defaultFps.toFloat(),
+                        onValueChange = {
+                            defaultFps = it.toInt().coerceIn(1, 60)
+                            context.getSharedPreferences("bluva_settings", android.content.Context.MODE_PRIVATE)
+                                .edit().putInt("default_fps", defaultFps).apply()
+                        },
+                        valueRange = 1f..60f,
+                        steps = 58
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text("Guardado", color = Color(0xFFE8F0F8), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Bluva guarda los cambios de dibujo automáticamente al confirmar cada trazo.", color = Color(0xFF91A1B4), fontSize = 12.sp)
+                    Spacer(Modifier.height(22.dp))
+                    OutlinedButton(onClick = {
+                        defaultFps = 12
+                        context.getSharedPreferences("bluva_settings", android.content.Context.MODE_PRIVATE)
+                            .edit().putInt("default_fps", 12).apply()
+                    }) {
+                        Text("Restablecer FPS")
                     }
                 }
             } else if (filtered.isEmpty()) {
@@ -441,7 +471,7 @@ fun ProjectHome(
             confirmButton = {
                 TextButton(onClick = {
                     if (name.isNotBlank()) {
-                        onCreate(name.trim())
+                        onCreate(name.trim(), defaultFps)
                         name = ""
                         showCreate = false
                     }
