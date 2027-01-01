@@ -149,7 +149,6 @@ fun DrawingCanvas(
                 if (stroke.normalized) Offset(it.x * size.width, it.y * size.height)
                 else Offset(it.x, it.y)
             }
-            val width = (if (stroke.normalized) stroke.width * size.minDimension else stroke.width) * presetWidth
             val presetAlpha = when (stroke.brushPreset) {
                 "Suave" -> 0.62f
                 "Texturizado" -> 0.82f
@@ -160,6 +159,7 @@ fun DrawingCanvas(
                 "Suave" -> 1.12f
                 else -> 1f
             }
+            val width = (if (stroke.normalized) stroke.width * size.minDimension else stroke.width) * presetWidth
             val paint = tint ?: Color(stroke.color).copy(alpha = Color(stroke.color).alpha * layerOpacity * presetAlpha)
             val start = points.first()
             val end = points.last()
