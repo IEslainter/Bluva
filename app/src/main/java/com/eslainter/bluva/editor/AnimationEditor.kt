@@ -279,7 +279,15 @@ fun AnimationEditor(
                                     updateLayers(remaining)
                                     selectedLayerId = remaining.first().id
                                 }
-                            }
+                            },
+                            project.onionSkin,
+                            project.onionPrevious,
+                            project.onionNext,
+                            project.onionOpacity,
+                            { publishProject(liveProject.copy(onionSkin = it)) },
+                            { publishProject(liveProject.copy(onionPrevious = it.coerceIn(0, 4))) },
+                            { publishProject(liveProject.copy(onionNext = it.coerceIn(0, 4))) },
+                            { publishProject(liveProject.copy(onionOpacity = it.coerceIn(0.05f, 0.8f))) }
                         )
                     }
                 }
@@ -388,7 +396,15 @@ fun AnimationEditor(
                                 updateLayers(remaining)
                                 selectedLayerId = remaining.first().id
                             }
-                        }
+                        },
+                            project.onionSkin,
+                            project.onionPrevious,
+                            project.onionNext,
+                            project.onionOpacity,
+                            { publishProject(liveProject.copy(onionSkin = it)) },
+                            { publishProject(liveProject.copy(onionPrevious = it.coerceIn(0, 4))) },
+                            { publishProject(liveProject.copy(onionNext = it.coerceIn(0, 4))) },
+                            { publishProject(liveProject.copy(onionOpacity = it.coerceIn(0.05f, 0.8f))) }
                         )
                 }
             }
