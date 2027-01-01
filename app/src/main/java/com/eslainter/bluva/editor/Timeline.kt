@@ -1,4 +1,8 @@
-package com.eslainter.bluva
+package com.eslainter.bluva.editor
+
+import com.eslainter.bluva.*
+import com.eslainter.bluva.data.*
+import com.eslainter.bluva.ui.*
 
 import com.eslainter.bluva.data.*
 import com.eslainter.bluva.ui.*
