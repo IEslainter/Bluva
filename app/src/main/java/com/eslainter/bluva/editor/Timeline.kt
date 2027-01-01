@@ -1,5 +1,8 @@
 package com.eslainter.bluva
 
+import com.eslainter.bluva.data.*
+import com.eslainter.bluva.ui.*
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
