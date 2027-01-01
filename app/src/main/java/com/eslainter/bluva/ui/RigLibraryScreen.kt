@@ -349,6 +349,19 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                                     }
                                 )
                             }
+                            Text("Tipo de articulación", color = accent, fontSize = 9.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                listOf("HINGE", "FIXED", "FREE").forEach { type ->
+                                    TextButton(onClick = { onChange(rig.copy(joints = rig.joints.map { if (it.id == joint.id) it.copy(type = type) else it })) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 1.dp)) {
+                                        Text(when (type) { "HINGE" -> "Bisagra"; "FIXED" -> "Fija"; else -> "Libre" }, color = if (joint.type == type) accent else Color.Gray, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                            if (joint.type == "FIXED") {
+                                Text("Rotación fija: ${joint.restRotation.toInt()}°", color = Color.Gray, fontSize = 9.sp)
+                                Slider(value = joint.restRotation.coerceIn(-180f, 180f), onValueChange = { value -> onChange(rig.copy(joints = rig.joints.map { if (it.id == joint.id) it.copy(restRotation = value) else it })) }, valueRange = -180f..180f)
+                            }
+                            if (joint.type != "FREE" && joint.type != "FIXED") {
                             Text("Rotación mínima: ${joint.minRotation.toInt()}°", color = Color.Gray, fontSize = 9.sp)
                             Slider(
                                 value = joint.minRotation.coerceIn(-180f, 180f),
@@ -365,6 +378,7 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                                 },
                                 valueRange = -180f..180f
                             )
+                            }
                         }
                     }
                 }
