@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -113,6 +114,21 @@ fun AnimationEditor(
         onDispose {
             audioPlayer?.release()
             audioPlayer = null
+        }
+    }
+
+    LaunchedEffect(playing, audioPlayer, project.audioOffsetMs) {
+        val player = audioPlayer
+        if (playing && player != null) {
+            runCatching {
+                if (player.isPlaying) player.pause()
+                val offset = project.audioOffsetMs
+                player.seekTo(offset.coerceAtLeast(0))
+                if (offset < 0) delay(-offset.toLong())
+                if (playing) player.start()
+            }
+        } else {
+            runCatching { if (player?.isPlaying == true) player.pause() }
         }
     }
 
