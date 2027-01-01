@@ -18,7 +18,17 @@ object RigHierarchyEngine {
             val parentId = part.parentId
             val parent = parentId?.takeIf { it in parts && it !in visiting }?.let(::resolve)
             visiting.remove(id)
-            return if (parent == null) part.transform else compose(parent, part.transform)
+            if (parent == null) return part.transform
+            val joint = rig.joints.firstOrNull {
+                it.enabled && it.partAId == parentId && it.partBId == id
+            }
+            val constrainedLocal = if (joint == null) part.transform else part.transform.copy(
+                rotation = part.transform.rotation.coerceIn(
+                    minOf(joint.minRotation, joint.maxRotation),
+                    maxOf(joint.minRotation, joint.maxRotation)
+                )
+            )
+            return compose(parent, constrainedLocal)
         }
         return resolve(partId)
     }
