@@ -111,6 +111,10 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
     var jointName by remember(rig.id) { mutableStateOf("Articulación") }
     var controllerName by remember(rig.id) { mutableStateOf("Controlador") }
     var poseName by remember(rig.id) { mutableStateOf("Pose nueva") }
+    var previewFrame by remember(rig.id) { mutableFloatStateOf(0f) }
+    var interpolation by remember(rig.id) { mutableStateOf(RigInterpolation.LINEAR) }
+    val maxPreviewFrame = maxOf(60, rig.parts.flatMap { it.keyframes }.maxOfOrNull { it.frame } ?: 0)
+    val evaluatedPreview = RigAnimationEngine.evaluate(rig, previewFrame.toInt(), interpolation)
     var selectedPartId by remember(rig.id) { mutableStateOf(rig.parts.firstOrNull()?.id) }
     val selectedPart = rig.parts.firstOrNull { it.id == selectedPartId }
     var pivotX by remember(selectedPart?.id) { mutableFloatStateOf(selectedPart?.pivot?.x ?: 0f) }
@@ -208,6 +212,44 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
         }
         item {
             ModuleCard("05 · Timeline, poses y variantes", "${rig.poses.size} poses guardadas") {
+                Text("Vista previa del fotograma: ${previewFrame.toInt()}", color = textMain, fontSize = 11.sp)
+                Slider(
+                    value = previewFrame,
+                    onValueChange = { previewFrame = it },
+                    valueRange = 0f..maxPreviewFrame.toFloat()
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(
+                        RigInterpolation.LINEAR,
+                        RigInterpolation.HOLD,
+                        RigInterpolation.EASE_IN_OUT,
+                        RigInterpolation.BEZIER
+                    ).forEach { mode ->
+                        TextButton(
+                            onClick = { interpolation = mode },
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                when (mode) {
+                                    RigInterpolation.LINEAR -> "Lineal"
+                                    RigInterpolation.HOLD -> "Constante"
+                                    RigInterpolation.EASE_IN_OUT -> "Suave"
+                                    RigInterpolation.BEZIER -> "Bézier"
+                                },
+                                color = if (interpolation == mode) accent else Color.Gray,
+                                fontSize = 9.sp
+                            )
+                        }
+                    }
+                }
+                evaluatedPreview.forEach { evaluated ->
+                    val partName = rig.parts.firstOrNull { it.id == evaluated.partId }?.name ?: "Pieza"
+                    Text(
+                        "$partName · X ${evaluated.transform.position.x.toInt()} · Y ${evaluated.transform.position.y.toInt()} · R ${evaluated.transform.rotation.toInt()}° · ${if (evaluated.visible) "Visible" else "Oculta"}",
+                        color = if (evaluated.partId == selectedPartId) accent else Color.Gray,
+                        fontSize = 9.sp
+                    )
+                }
                 OutlinedTextField(value = frameText, onValueChange = { frameText = it.filter(Char::isDigit).take(6) }, label = { Text("Fotograma") }, singleLine = true)
                 Button(onClick = {
                     val frame = frameText.toIntOrNull() ?: 0
