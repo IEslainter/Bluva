@@ -218,8 +218,8 @@ object ProjectStorage {
                         cameraOffsetX = json.optDouble("cameraOffsetX", 0.0).toFloat().coerceIn(-2000f, 2000f),
                         cameraOffsetY = json.optDouble("cameraOffsetY", 0.0).toFloat().coerceIn(-2000f, 2000f),
                         playbackMode = json.optString("playbackMode", "LOOP")
-                        playbackStartFrame = json.optInt("playbackStartFrame", 0).coerceIn(0, frames.lastIndex.coerceAtLeast(0)),
                             .takeIf { it in setOf("LOOP", "ONCE", "PING_PONG") } ?: "LOOP",
+                        playbackStartFrame = json.optInt("playbackStartFrame", 0).coerceIn(0, frames.lastIndex.coerceAtLeast(0)),
                         canvasWidth = json.optInt("canvasWidth", 1920).coerceIn(256, 4096),
                         canvasHeight = json.optInt("canvasHeight", 1080).coerceIn(256, 4096),
                         showGrid = json.optBoolean("showGrid", false),
