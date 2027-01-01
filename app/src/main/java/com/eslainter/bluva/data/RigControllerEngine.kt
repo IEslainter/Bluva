@@ -1,8 +1,8 @@
 package com.eslainter.bluva.data
 
 /**
- * Applies controller values as absolute overrides to a render snapshot.
- * The source character is immutable; controller values never accumulate.
+ * Applies absolute, additive and multiplicative controller values to a render snapshot.
+ * The source character is immutable; controller values never accumulate between evaluations.
  */
 object RigControllerEngine {
     fun apply(rig: RigCharacter): RigCharacter {
