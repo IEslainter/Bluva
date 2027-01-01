@@ -1,5 +1,7 @@
 package com.eslainter.bluva.editor
 
+import androidx.compose.runtime.*
+import androidx.compose.ui.text.font.FontWeight
 import com.eslainter.bluva.*
 import com.eslainter.bluva.data.*
 import com.eslainter.bluva.ui.*
