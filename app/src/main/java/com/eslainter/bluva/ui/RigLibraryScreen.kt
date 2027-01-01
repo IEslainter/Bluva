@@ -36,7 +36,12 @@ fun RigLibraryScreen(
     var draft by remember { mutableStateOf<RigCharacter?>(null) }
     var showCreate by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
+    var searchText by remember { mutableStateOf("") }
     val selected = draft ?: rigs.firstOrNull { it.id == selectedId }
+    val groupedRigs = rigs.filter { rig ->
+        searchText.isBlank() || rig.name.contains(searchText, true) ||
+            rig.folderPath.contains(searchText, true) || rig.tags.any { it.contains(searchText, true) }
+    }.groupBy { it.folderPath.trim().ifBlank { "Sin carpeta" } }.toSortedMap()
 
     Column(Modifier.fillMaxSize().background(bg).padding(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -58,6 +63,7 @@ fun RigLibraryScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
+            OutlinedTextField(value = searchText, onValueChange = { searchText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Buscar personajes, carpetas o etiquetas") }, singleLine = true)
             if (rigs.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -65,21 +71,30 @@ fun RigLibraryScreen(
                         Text("Crea un rig para comenzar a construir tu personaje.", color = Color.Gray, fontSize = 10.sp)
                     }
                 }
+            } else if (groupedRigs.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No hay resultados para esa búsqueda.", color = Color.Gray, fontSize = 12.sp)
+                }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(rigs, key = { it.id }) { rig ->
-                        Row(
-                            Modifier.fillMaxWidth().background(panel, RoundedCornerShape(10.dp))
-                                .clickable { selectedId = rig.id; draft = rig }
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(rig.name, color = textMain, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text("${rig.parts.size} piezas · ${rig.joints.size} articulaciones · ${rig.poses.size} poses", color = Color.Gray, fontSize = 10.sp)
-                                Text("Versión ${rig.version}", color = accent, fontSize = 9.sp)
+                    groupedRigs.forEach { (folder, folderRigs) ->
+                        item(key = "folder_$folder") {
+                            Text("▸ $folder · ${folderRigs.size}", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                        }
+                        items(folderRigs, key = { it.id }) { rig ->
+                            Row(
+                                Modifier.fillMaxWidth().background(panel, RoundedCornerShape(10.dp))
+                                    .clickable { selectedId = rig.id; draft = rig }
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(rig.name, color = textMain, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("${rig.parts.size} piezas · ${rig.joints.size} articulaciones · ${rig.poses.size} poses", color = Color.Gray, fontSize = 10.sp)
+                                    Text("Versión ${rig.version}", color = accent, fontSize = 9.sp)
+                                }
+                                Text("Abrir  →", color = accent, fontSize = 11.sp)
                             }
-                            Text("Abrir  →", color = accent, fontSize = 11.sp)
                         }
                     }
                 }
@@ -197,6 +212,13 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             OutlinedTextField(value = rig.name, onValueChange = { onChange(rig.copy(name = it)) }, modifier = Modifier.fillMaxWidth(), label = { Text("Nombre del personaje") }, singleLine = true)
+            OutlinedTextField(
+                value = rig.folderPath,
+                onValueChange = { onChange(rig.copy(folderPath = it.trimStart('/').replace("//", "/")) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Carpeta (ej. Personajes/Principales)") },
+                singleLine = true
+            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onSave, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text("Guardar", color = Color(0xFF101923)) }
                 OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f)) { Text("Eliminar rig") }
