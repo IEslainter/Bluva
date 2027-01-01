@@ -1,7 +1,18 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val bluvaKeystoreBase64 = System.getenv("BLUVA_KEYSTORE_BASE64")
+val hasPersistentSigning = !bluvaKeystoreBase64.isNullOrBlank()
+val bluvaKeystoreFile = layout.buildDirectory.file("signing/bluva-signing.jks").get().asFile
+
+if (hasPersistentSigning) {
+    bluvaKeystoreFile.parentFile.mkdirs()
+    bluvaKeystoreFile.writeBytes(Base64.getDecoder().decode(bluvaKeystoreBase64))
 }
 
 android {
@@ -16,9 +27,28 @@ android {
         versionName = "0.0.7"
     }
 
+    signingConfigs {
+        if (hasPersistentSigning) {
+            create("persistent") {
+                storeFile = bluvaKeystoreFile
+                storePassword = System.getenv("BLUVA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BLUVA_KEY_ALIAS")
+                keyPassword = System.getenv("BLUVA_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (hasPersistentSigning) {
+                signingConfig = signingConfigs.getByName("persistent")
+            }
+        }
         release {
             isMinifyEnabled = false
+            if (hasPersistentSigning) {
+                signingConfig = signingConfigs.getByName("persistent")
+            }
         }
     }
 
@@ -34,13 +64,10 @@ android {
 
 dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
-
     implementation(platform("androidx.compose:compose-bom:2025.02.00"))
-
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
