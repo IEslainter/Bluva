@@ -79,7 +79,7 @@ fun RigLibraryScreen(
         } else {
             RigEditorPanel(
                 rig = selected,
-                onChange = { draft = it },
+                onChange = { updatedRig: RigCharacter -> draft = updatedRig },
                 onSave = { onSave(selected) },
                 onDelete = { onDelete(selected); draft = null; selectedId = null }
             )
