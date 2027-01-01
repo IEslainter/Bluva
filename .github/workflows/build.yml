@@ -93,8 +93,14 @@ jobs:
 
       - name: Verify APK
         id: verify
-        if: always() && steps.build.outcome == 'success'
+        if: always()
         run: |
+          if [ "${{ steps.build.outcome }}" != "success" ]; then
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "Build did not succeed; skipping APK verification."
+            exit 1
+          fi
+
           APK="app/build/outputs/apk/debug/app-debug.apk"
 
           if [ -s "$APK" ]; then
