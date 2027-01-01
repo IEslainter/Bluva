@@ -408,6 +408,7 @@ fun AnimationEditor(
                 }
             }
         }
+    }
     if (showFps) {
         var fpsValue by remember(project.fps) { mutableFloatStateOf(project.fps.toFloat()) }
         AlertDialog(
