@@ -1,6 +1,7 @@
 package com.eslainter.bluva.editor
 
 import com.eslainter.bluva.*
+import com.eslainter.bluva.engine.BluvaAnimationEngine
 import com.eslainter.bluva.data.*
 import com.eslainter.bluva.ui.*
 
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +29,7 @@ fun AnimationEditor(
     var selectedColor by remember(project.id) { mutableIntStateOf(project.selectedColor) }
     var onionSkin by remember(project.id) { mutableStateOf(project.onionSkin) }
     var playing by remember(project.id) { mutableStateOf(false) }
+    val animationEngine = remember(project.id) { BluvaAnimationEngine() }
     var showFps by remember { mutableStateOf(false) }
     val currentPoints = remember(project.id) { mutableStateListOf<DrawingPoint>() }
 
@@ -37,20 +38,21 @@ fun AnimationEditor(
     val next = project.frames.getOrNull(selectedFrame + 1)
 
     LaunchedEffect(playing, project.fps, project.frames.size) {
-        var previousNanos = 0L
-        var accumulatedNanos = 0L
-        val frameDurationNanos = 1_000_000_000L / project.fps.coerceIn(1, 60)
-        while (playing && project.frames.isNotEmpty()) {
-            val now = withFrameNanos { it }
-            if (previousNanos != 0L) {
-                accumulatedNanos += (now - previousNanos).coerceAtMost(250_000_000L)
-                while (accumulatedNanos >= frameDurationNanos) {
-                    selectedFrame = (selectedFrame + 1) % project.frames.size
-                    accumulatedNanos -= frameDurationNanos
-                }
+        if (playing && project.frames.isNotEmpty()) {
+            animationEngine.play(
+                fps = project.fps,
+                frameCount = project.frames.size,
+                startFrame = selectedFrame
+            ) { frameIndex ->
+                selectedFrame = frameIndex
             }
-            previousNanos = now
+        } else {
+            animationEngine.stop()
         }
+    }
+
+    DisposableEffect(animationEngine) {
+        onDispose { animationEngine.release() }
     }
 
     fun updateFrame(newFrame: AnimationFrame) {
