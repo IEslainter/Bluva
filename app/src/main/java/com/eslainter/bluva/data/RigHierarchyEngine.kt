@@ -32,7 +32,7 @@ object RigHierarchyEngine {
             if (parent == null) return withPivotOrigin(local, part.pivot)
 
             val childOriginInParent = pivotAdjustedOrigin(local, part.pivot)
-            val worldOrigin = transformPoint(parent, parts[parentId]?.pivot ?: RigVector(), childOriginInParent)
+            val worldOrigin = transformPoint(parent, childOriginInParent)
             return RigTransform(
                 position = worldOrigin,
                 rotation = parent.rotation + local.rotation,
@@ -61,13 +61,9 @@ object RigHierarchyEngine {
         )
     }
 
-    private fun transformPoint(parent: RigTransform, parentPivot: RigVector, point: RigVector): RigVector {
-        val adjusted = RigVector(point.x - parentPivot.x, point.y - parentPivot.y)
-        val scaledRotated = rotateScale(adjusted, parent.rotation, parent.scaleX, parent.scaleY)
-        return RigVector(
-            parent.position.x + parentPivot.x + scaledRotated.x,
-            parent.position.y + parentPivot.y + scaledRotated.y
-        )
+    private fun transformPoint(parent: RigTransform, point: RigVector): RigVector {
+        val scaledRotated = rotateScale(point, parent.rotation, parent.scaleX, parent.scaleY)
+        return RigVector(parent.position.x + scaledRotated.x, parent.position.y + scaledRotated.y)
     }
 
     private fun mapPoint(transform: RigTransform, point: RigVector): RigVector {
@@ -95,8 +91,8 @@ object RigHierarchyEngine {
         val parentPart = rig.parts.firstOrNull { it.id == parentId }
             ?: return inversePivotOrigin(part.transform, part.pivot, worldPosition)
         val parent = worldTransform(rig, parentId)
-        val dx = worldPosition.x - parent.position.x - parentPart.pivot.x
-        val dy = worldPosition.y - parent.position.y - parentPart.pivot.y
+        val dx = worldPosition.x - parent.position.x
+        val dy = worldPosition.y - parent.position.y
         val radians = Math.toRadians(parent.rotation.toDouble())
         val cosine = cos(radians).toFloat()
         val sine = sin(radians).toFloat()
