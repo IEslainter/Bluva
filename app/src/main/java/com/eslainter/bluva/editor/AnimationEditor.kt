@@ -244,6 +244,7 @@ fun AnimationEditor(
                     Timeline(
                         project, safeLayers, currentLayer.id, frameIndex,
                         { selectedFrame = it; playing = false },
+                        { selectedLayerId = it }, ::addLayer,
                         { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
                     )
                 }
@@ -272,7 +273,7 @@ fun AnimationEditor(
                         brushSize = brushSize,
                         onBrushSize = { brushSize = it; onChange(project.copy(brushSize = it)) },
                         onion = project.onionSkin,
-                        onOnion = { onChange(project.copy(onionSkin = it)) },
+                        onOnion = { publishProject(liveProject.copy(onionSkin = it)) },
                         onionPrevious = project.onionPrevious,
                         onionNext = project.onionNext,
                         onionOpacity = project.onionOpacity,
@@ -286,7 +287,7 @@ fun AnimationEditor(
                         onPrevious = { selectedFrame = (frameIndex - 1).coerceAtLeast(0) },
                         onNext = { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex) },
                         cameraZoom = project.cameraZoom,
-                        onCameraZoom = { onChange(project.copy(cameraZoom = it)) },
+                        onCameraZoom = { publishProject(liveProject.copy(cameraZoom = it)) },
                         cameraOffsetX = project.cameraOffsetX,
                         onCameraOffsetX = { onChange(project.copy(cameraOffsetX = it)) },
                         cameraOffsetY = project.cameraOffsetY,
@@ -294,7 +295,7 @@ fun AnimationEditor(
                         playbackMode = project.playbackMode,
                         onPlaybackMode = { onChange(project.copy(playbackMode = it)) },
                         showGrid = project.showGrid,
-                        onShowGrid = { onChange(project.copy(showGrid = it)) }
+                        onShowGrid = { publishProject(liveProject.copy(showGrid = it)) }
                     )
                 }
             }
@@ -333,22 +334,6 @@ fun AnimationEditor(
                     currentPoints = currentPoints,
                     onCommit = ::commitStroke
                 )
-                LayerStrip(safeLayers, currentLayer.id, { selectedLayerId = it }, ::addLayer)
-                LayerProperties(
-                    layer = currentLayer,
-                    onRename = { updateSelectedLayer { layer -> layer.copy(name = it.take(28)) } },
-                    onVisibility = { updateSelectedLayer { it.copy(visible = !it.visible) } },
-                    onLock = { updateSelectedLayer { it.copy(locked = !it.locked) } },
-                    onOpacity = { updateSelectedLayer { layer -> layer.copy(opacity = it) } },
-                    onDepth = { updateSelectedLayer { layer -> layer.copy(depth = it) } },
-                    onDelete = {
-                        if (safeLayers.size > 1) {
-                            val remaining = safeLayers.filterNot { it.id == currentLayer.id }
-                            updateLayers(remaining)
-                            selectedLayerId = remaining.first().id
-                        }
-                    }
-                )
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text("Pincel ${brushSize.toInt()}", color = textMain, fontSize = 9.sp)
                     Slider(
@@ -374,6 +359,7 @@ fun AnimationEditor(
                 Timeline(
                     project, safeLayers, currentLayer.id, frameIndex,
                     { selectedFrame = it; playing = false },
+                    { selectedLayerId = it }, ::addLayer,
                     { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
                 )
             }
@@ -408,15 +394,6 @@ fun AnimationEditor(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Lienzo: ${project.canvasWidth} × ${project.canvasHeight}", fontSize = 12.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(Triple(1920, 1080, "16:9"), Triple(1080, 1080, "1:1"), Triple(1080, 1920, "9:16")).forEach { preset ->
-                            FilterChip(
-                                selected = project.canvasWidth == preset.first && project.canvasHeight == preset.second,
-                                onClick = { onChange(project.copy(canvasWidth = preset.first, canvasHeight = preset.second)) },
-                                label = { Text(preset.third, fontSize = 10.sp) }
-                            )
-                        }
-                    }
                     Text("Zoom de cámara: ${(project.cameraZoom * 100).toInt()}%", fontSize = 11.sp)
                     Slider(value = project.cameraZoom, onValueChange = { onChange(project.copy(cameraZoom = it)) }, valueRange = 0.5f..2.5f)
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
