@@ -1,5 +1,10 @@
 package com.eslainter.bluva
 
+import com.eslainter.bluva.data.AnimationFrame
+import com.eslainter.bluva.data.AnimationProject
+import com.eslainter.bluva.data.DrawingPoint
+import com.eslainter.bluva.data.DrawingStroke
+
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
