@@ -10,15 +10,17 @@ object RigControllerEngine {
         rig.controllers.forEach { controller ->
             val value = controller.parameters["value"] ?: 0f
             controller.affectedPartIds.forEach { id ->
-                val part = partsById[id] ?: return@forEach
-                val transform = when (controller.behavior.uppercase()) {
-                    "ROTATION" -> part.transform.copy(rotation = value)
-                    "MOVE_X" -> part.transform.copy(position = part.transform.position.copy(x = value))
-                    "MOVE_Y" -> part.transform.copy(position = part.transform.position.copy(y = value))
-                    "SCALE" -> part.transform.copy(scaleX = value.coerceAtLeast(0.05f), scaleY = value.coerceAtLeast(0.05f))
-                    else -> part.transform
+                val part = partsById[id]
+                if (part != null) {
+                    val transform = when (controller.behavior.uppercase()) {
+                        "ROTATION" -> part.transform.copy(rotation = value)
+                        "MOVE_X" -> part.transform.copy(position = part.transform.position.copy(x = value))
+                        "MOVE_Y" -> part.transform.copy(position = part.transform.position.copy(y = value))
+                        "SCALE" -> part.transform.copy(scaleX = value.coerceAtLeast(0.05f), scaleY = value.coerceAtLeast(0.05f))
+                        else -> part.transform
+                    }
+                    partsById[id] = part.copy(transform = transform)
                 }
-                partsById[id] = part.copy(transform = transform)
             }
         }
         return rig.copy(parts = rig.parts.map { partsById[it.id] ?: it })
