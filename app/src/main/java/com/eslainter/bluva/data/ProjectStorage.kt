@@ -83,6 +83,18 @@ object ProjectStorage {
             put("canvasWidth", project.canvasWidth.coerceIn(256, 4096))
             put("canvasHeight", project.canvasHeight.coerceIn(256, 4096))
             put("showGrid", project.showGrid)
+            put("audioUri", project.audioUri)
+            put("audioName", project.audioName)
+            put("audioOffsetMs", project.audioOffsetMs.coerceIn(-600000, 600000))
+            put("audioVolume", project.audioVolume.coerceIn(0f, 1f))
+            put("brushPreset", project.brushPreset)
+            put("lipSyncCues", JSONObject().apply {
+                project.lipSyncCues.forEach { (frame, cue) ->
+                    if (frame >= 0 && cue in setOf("A", "E", "I", "O", "U", "M-B-P", "F-V", "L", "Sonrisa", "Cerrada", "Abierta")) {
+                        put(frame.toString(), cue)
+                    }
+                }
+            })
             put("updatedAt", project.updatedAt)
             put("frames", JSONArray().apply {
                 project.frames.forEach { frame ->
@@ -223,6 +235,26 @@ object ProjectStorage {
                         canvasWidth = json.optInt("canvasWidth", 1920).coerceIn(256, 4096),
                         canvasHeight = json.optInt("canvasHeight", 1080).coerceIn(256, 4096),
                         showGrid = json.optBoolean("showGrid", false),
+                        audioUri = json.optString("audioUri", ""),
+                        audioName = json.optString("audioName", ""),
+                        audioOffsetMs = json.optInt("audioOffsetMs", 0).coerceIn(-600000, 600000),
+                        audioVolume = json.optDouble("audioVolume", 1.0).toFloat().coerceIn(0f, 1f),
+                        brushPreset = json.optString("brushPreset", "Lápiz").takeIf {
+                            it in setOf("Lápiz", "Suave", "Texturizado", "Tinta")
+                        } ?: "Lápiz",
+                        lipSyncCues = json.optJSONObject("lipSyncCues")?.let { cues ->
+                            buildMap {
+                                val keys = cues.keys()
+                                while (keys.hasNext()) {
+                                    val key = keys.next()
+                                    val frameIndex = key.toIntOrNull()
+                                    val cue = cues.optString(key)
+                                    if (frameIndex != null && frameIndex >= 0 &&
+                                        cue in setOf("A", "E", "I", "O", "U", "M-B-P", "F-V", "L", "Sonrisa", "Cerrada", "Abierta")
+                                    ) put(frameIndex, cue)
+                                }
+                            }
+                        } ?: emptyMap(),
                         updatedAt = json.optLong("updatedAt", System.currentTimeMillis())
                     )
                 } catch (_: Exception) {
