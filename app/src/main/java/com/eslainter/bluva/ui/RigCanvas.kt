@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import com.eslainter.bluva.data.RigCharacter
 import com.eslainter.bluva.data.RigPart
 import com.eslainter.bluva.data.RigHierarchyEngine
@@ -41,10 +42,14 @@ internal fun RigCanvas(
     onSelectPart: (String) -> Unit,
     onMovePart: (String, RigVector) -> Unit,
     onRotatePart: (String, Float) -> Unit,
+    onScalePart: (String, Float) -> Unit,
     onMoveVertex: (String, String, RigVector) -> Unit
 ) {
     var selectedVertexId by remember(rig.id, selectedPartId) { mutableStateOf<String?>(null) }
     var rotating by remember(rig.id, selectedPartId) { mutableStateOf(false) }
+    var scaling by remember(rig.id, selectedPartId) { mutableStateOf(false) }
+    var previousScaleDistance by remember(rig.id, selectedPartId) { mutableStateOf(1f) }
+    val currentOnScalePart by rememberUpdatedState(onScalePart)
     var rotationStartAngle by remember(rig.id, selectedPartId) { mutableStateOf(0f) }
     var rotationStartValue by remember(rig.id, selectedPartId) { mutableStateOf(0f) }
     var dragStartWorld by remember(rig.id, selectedPartId) { mutableStateOf(RigVector()) }
@@ -101,8 +106,11 @@ internal fun RigCanvas(
                             if (selected != null) {
                                 val world = RigHierarchyEngine.worldTransform(rig, selected.id)
                                 val center = Offset(size.width / 2f + world.position.x, size.height / 2f + world.position.y)
-                                val handle = center + Offset(0f, -42f)
-                                rotating = (handle - start).getDistance() < 20f
+                                val rotateHandle = center + Offset(0f, -42f)
+                                val scaleHandle = center + Offset(32f, 32f)
+                                rotating = (rotateHandle - start).getDistance() < 20f
+                                scaling = !rotating && (scaleHandle - start).getDistance() < 20f
+                                previousScaleDistance = (start - center).getDistance().coerceAtLeast(1f)
                                 accumulatedDrag = Offset.Zero
                                 dragStartWorld = world.position
                                 if (rotating) {
@@ -113,8 +121,8 @@ internal fun RigCanvas(
                                 }
                             }
                         },
-                        onDragEnd = { rotating = false },
-                        onDragCancel = { rotating = false }
+                        onDragEnd = { rotating = false; scaling = false },
+                        onDragCancel = { rotating = false; scaling = false }
                     ) { change, dragAmount ->
                         change.consume()
                         val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.visible && !it.locked }
@@ -128,6 +136,13 @@ internal fun RigCanvas(
                             while (delta > 180f) delta -= 360f
                             while (delta < -180f) delta += 360f
                             onRotatePart(selected.id, rotationStartValue + delta)
+                        } else if (selected != null && scaling) {
+                            val world = RigHierarchyEngine.worldTransform(rig, selected.id)
+                            val center = Offset(size.width / 2f + world.position.x, size.height / 2f + world.position.y)
+                            val distance = (change.position - center).getDistance().coerceAtLeast(1f)
+                            val factor = (distance / previousScaleDistance).coerceIn(0.5f, 2f)
+                            currentOnScalePart(selected.id, factor)
+                            previousScaleDistance = distance
                         } else if (selected != null && selectedVertexId != null && selected.mesh.enabled) {
                             val vertex = selected.mesh.vertices.firstOrNull { it.id == selectedVertexId }
                             if (vertex != null) {
@@ -279,10 +294,14 @@ internal fun RigCanvas(
                     drawLine(Color(0xFF8C9AA5), origin - Offset(0f, 10f), origin + Offset(0f, 10f), 1.5f)
                 }
                 if (selected && rig.viewSettings.showControllers) {
-                    val handle = origin + Offset(0f, -42f)
-                    drawLine(Color(0xFFFFC66D), origin, handle, 2f)
-                    drawCircle(Color(0xFFFFC66D), 8f, handle)
-                    drawCircle(Color(0xFF101820), 3f, handle)
+                    val rotateHandle = origin + Offset(0f, -42f)
+                    drawLine(Color(0xFFFFC66D), origin, rotateHandle, 2f)
+                    drawCircle(Color(0xFFFFC66D), 8f, rotateHandle)
+                    drawCircle(Color(0xFF101820), 3f, rotateHandle)
+                    val scaleHandle = origin + Offset(32f, 32f)
+                    drawLine(Color(0xFF72D6B2), origin, scaleHandle, 2f)
+                    drawCircle(Color(0xFF72D6B2), 8f, scaleHandle)
+                    drawCircle(Color(0xFF101820), 3f, scaleHandle)
                 }
                 if (selected && rig.viewSettings.showPivots) {
                     val pivot = screenPoint(part, part.pivot.x, part.pivot.y)
