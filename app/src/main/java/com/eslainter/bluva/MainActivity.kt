@@ -309,7 +309,7 @@ fun ProjectHome(
                     .background(Color(0xFF1A2736)).padding(12.dp)
             ) {
                 Column {
-                    Text("BLUVA 0.0.5", color = Color(0xFF9CB1C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("BLUVA 0.0.6", color = Color(0xFF9CB1C7), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("2D animation workspace", color = Color(0xFF65788D), fontSize = 9.sp)
                 }
             }
