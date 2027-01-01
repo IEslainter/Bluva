@@ -1,6 +1,12 @@
 package com.eslainter.bluva
 
 import android.widget.Toast
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Build
+import android.view.View
+import android.view.WindowInsets
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -34,6 +40,7 @@ import java.util.UUID
 @Composable
 fun BluvaApp() {
     val context = LocalContext.current
+    val activity = remember(context) { context.findBluvaActivity() }
     val scope = rememberCoroutineScope()
     val saveMutex = remember { Mutex() }
     val projects = remember {
@@ -48,6 +55,44 @@ fun BluvaApp() {
     var appearanceMode by remember { mutableStateOf(preferences.getString("appearance_mode", "Oscuro") ?: "Oscuro") }
     var accentName by remember { mutableStateOf(preferences.getString("accent_name", "Azul") ?: "Azul") }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+
+    DisposableEffect(active != null, activity) {
+        val window = activity?.window
+        if (window != null) {
+            if (active != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    window.insetsController?.let { controller ->
+                        controller.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    window.decorView.systemUiVisibility = (
+                        View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                        View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    )
+                }
+            } else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    window.insetsController?.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                } else {
+                    @Suppress("DEPRECATION")
+                    window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+                }
+            }
+        }
+        onDispose {
+            if (window != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    window.insetsController?.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                } else {
+                    @Suppress("DEPRECATION")
+                    window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+                }
+            }
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -178,4 +223,10 @@ fun BluvaApp() {
             }
         }
     }
+}
+
+private tailrec fun Context.findBluvaActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findBluvaActivity()
+    else -> null
 }
