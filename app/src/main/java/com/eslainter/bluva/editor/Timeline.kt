@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -70,7 +71,7 @@ fun Timeline(
 
         Row(Modifier.fillMaxWidth().heightIn(max = 112.dp)) {
             Column(
-                Modifier.width(78.dp).padding(end = 4.dp),
+                Modifier.width(78.dp).padding(end = 4.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text("CAPAS", color = Color(0xFF718398), fontSize = 7.sp, fontWeight = FontWeight.Bold, modifier = Modifier.height(13.dp))
@@ -96,7 +97,7 @@ fun Timeline(
                 Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         project.frames.forEachIndexed { index, _ ->
                             Box(
