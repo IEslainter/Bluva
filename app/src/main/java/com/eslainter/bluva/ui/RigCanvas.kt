@@ -43,11 +43,15 @@ internal fun RigCanvas(
     onMovePart: (String, RigVector) -> Unit,
     onRotatePart: (String, Float) -> Unit,
     onScalePart: (String, Float) -> Unit,
+    onMovePivot: (String, RigVector) -> Unit,
     onMoveVertex: (String, String, RigVector) -> Unit
 ) {
     var selectedVertexId by remember(rig.id, selectedPartId) { mutableStateOf<String?>(null) }
     var rotating by remember(rig.id, selectedPartId) { mutableStateOf(false) }
     var scaling by remember(rig.id, selectedPartId) { mutableStateOf(false) }
+    var movingPivot by remember(rig.id, selectedPartId) { mutableStateOf(false) }
+    var pivotStartLocal by remember(rig.id, selectedPartId) { mutableStateOf(RigVector()) }
+    var pivotAccumulated by remember(rig.id, selectedPartId) { mutableStateOf(Offset.Zero) }
     var previousScaleDistance by remember(rig.id, selectedPartId) { mutableStateOf(1f) }
     val currentOnScalePart by rememberUpdatedState(onScalePart)
     var rotationStartAngle by remember(rig.id, selectedPartId) { mutableStateOf(0f) }
@@ -108,8 +112,15 @@ internal fun RigCanvas(
                                 val center = Offset(size.width / 2f + world.position.x, size.height / 2f + world.position.y)
                                 val rotateHandle = center + Offset(0f, -42f)
                                 val scaleHandle = center + Offset(32f, 32f)
-                                rotating = (rotateHandle - start).getDistance() < 20f
-                                scaling = !rotating && (scaleHandle - start).getDistance() < 20f
+                                val pivot = center + Offset(
+                                    world.position.x + selected.pivot.x * world.scaleX,
+                                    world.position.y + selected.pivot.y * world.scaleY
+                                )
+                                movingPivot = rig.viewSettings.showPivots && (pivot - start).getDistance() < 18f
+                                rotating = !movingPivot && (rotateHandle - start).getDistance() < 20f
+                                scaling = !movingPivot && !rotating && (scaleHandle - start).getDistance() < 20f
+                                pivotStartLocal = selected.pivot
+                                pivotAccumulated = Offset.Zero
                                 previousScaleDistance = (start - center).getDistance().coerceAtLeast(1f)
                                 accumulatedDrag = Offset.Zero
                                 dragStartWorld = world.position
@@ -121,12 +132,23 @@ internal fun RigCanvas(
                                 }
                             }
                         },
-                        onDragEnd = { rotating = false; scaling = false },
-                        onDragCancel = { rotating = false; scaling = false }
+                        onDragEnd = { rotating = false; scaling = false; movingPivot = false },
+                        onDragCancel = { rotating = false; scaling = false; movingPivot = false }
                     ) { change, dragAmount ->
                         change.consume()
                         val selected = rig.parts.firstOrNull { it.id == selectedPartId && it.visible && !it.locked }
-                        if (selected != null && rotating) {
+                        if (selected != null && movingPivot) {
+                            pivotAccumulated += dragAmount
+                            val world = RigHierarchyEngine.worldTransform(rig, selected.id)
+                            val radians = Math.toRadians(world.rotation.toDouble())
+                            val cosine = kotlin.math.cos(radians).toFloat()
+                            val sine = kotlin.math.sin(radians).toFloat()
+                            val dx = (pivotAccumulated.x * cosine + pivotAccumulated.y * sine) /
+                                world.scaleX.coerceAtLeast(0.001f)
+                            val dy = (-pivotAccumulated.x * sine + pivotAccumulated.y * cosine) /
+                                world.scaleY.coerceAtLeast(0.001f)
+                            onMovePivot(selected.id, RigVector(pivotStartLocal.x + dx, pivotStartLocal.y + dy))
+                        } else if (selected != null && rotating) {
                             val world = RigHierarchyEngine.worldTransform(rig, selected.id)
                             val center = Offset(size.width / 2f + world.position.x, size.height / 2f + world.position.y)
                             val angle = Math.toDegrees(
