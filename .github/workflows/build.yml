@@ -73,8 +73,16 @@ jobs:
         id: build
         continue-on-error: true
         shell: bash
+        env:
+          BLUVA_KEYSTORE_BASE64: ${{ secrets.BLUVA_KEYSTORE_BASE64 }}
+          BLUVA_KEYSTORE_PASSWORD: ${{ secrets.BLUVA_KEYSTORE_PASSWORD }}
+          BLUVA_KEY_ALIAS: ${{ secrets.BLUVA_KEY_ALIAS }}
+          BLUVA_KEY_PASSWORD: ${{ secrets.BLUVA_KEY_PASSWORD }}
         run: |
           set -o pipefail
+          if [ -z "$BLUVA_KEYSTORE_BASE64" ]; then
+            echo "::warning::Persistent signing is not configured. This APK uses a temporary debug key and cannot reliably update a previous CI build."
+          fi
           gradle assembleDebug \
             --stacktrace \
             --info \
