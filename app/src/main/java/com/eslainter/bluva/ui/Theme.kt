@@ -45,7 +45,10 @@ fun applyBluvaAppearance(mode: String, accentName: String) {
         "Sistema" -> false
         else -> false
     }
-    accent = interfaceAccents[accentName] ?: interfaceAccents.getValue("Azul")
+    accent = interfaceAccents[accentName] ?: runCatching {
+        val hex = if (accentName.startsWith("#")) accentName else "#$accentName"
+        Color(android.graphics.Color.parseColor(hex))
+    }.getOrElse { interfaceAccents.getValue("Azul") }
     if (light) {
         bg = Color(0xFFF2F4F7)
         panel = Color(0xFFFFFFFF)
