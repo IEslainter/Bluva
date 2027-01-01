@@ -21,6 +21,7 @@ object ProjectStorage {
         put("isEraser", stroke.isEraser)
         put("normalized", stroke.normalized)
         put("shape", stroke.shape)
+        put("brushPreset", stroke.brushPreset)
         put("points", JSONArray().apply {
             stroke.points.forEach { point ->
                 put(JSONObject().apply {
@@ -54,7 +55,10 @@ object ProjectStorage {
                     normalized = stroke.optBoolean("normalized", false),
                     shape = stroke.optString("shape", "path").takeIf {
                         it in setOf("path", "line", "rectangle", "ellipse")
-                    } ?: "path"
+                    } ?: "path",
+                    brushPreset = stroke.optString("brushPreset", "Lápiz").takeIf {
+                        it in setOf("Lápiz", "Suave", "Texturizado", "Tinta")
+                    } ?: "Lápiz"
                 )
             )
         }
