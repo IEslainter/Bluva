@@ -1,5 +1,7 @@
 package com.eslainter.bluva.ui
 
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -11,6 +13,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -35,6 +42,16 @@ internal fun RigCanvas(
     onMoveVertex: (String, String, RigVector) -> Unit
 ) {
     var selectedVertexId by remember(rig.id, selectedPartId) { mutableStateOf<String?>(null) }
+    val importedImages = remember(rig.parts) {
+        rig.parts.mapNotNull { part ->
+            val encoded = part.imageDataBase64 ?: return@mapNotNull null
+            runCatching {
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                bitmap?.let { part.id to it.asImageBitmap() }
+            }.getOrNull()
+        }.filterNotNull().toMap()
+    }
     Box(
         Modifier.fillMaxWidth()
             .height(300.dp)
@@ -160,6 +177,23 @@ internal fun RigCanvas(
                             if (vertex.id == selectedVertexId) Color(0xFFFFC66D) else Color(0xFF65B5E8),
                             if (vertex.id == selectedVertexId) 7f else 4f,
                             point
+                        )
+                    }
+                }
+                importedImages[part.id]?.let { bitmap ->
+                    val aspect = (part.imageWidth.toFloat() / part.imageHeight.coerceAtLeast(1)).coerceIn(0.1f, 10f)
+                    val displayWidth = if (aspect >= 1f) 180f else 180f * aspect
+                    val displayHeight = if (aspect >= 1f) 180f / aspect else 180f
+                    val origin = center + Offset(part.transform.position.x, part.transform.position.y)
+                    withTransform({
+                        translate(origin.x, origin.y)
+                        rotate(part.transform.rotation, pivot = Offset.Zero)
+                        scale(part.transform.scaleX, part.transform.scaleY, pivot = Offset.Zero)
+                    }) {
+                        drawImage(
+                            bitmap,
+                            dstOffset = IntOffset((-displayWidth / 2f).toInt(), (-displayHeight / 2f).toInt()),
+                            dstSize = IntSize(displayWidth.toInt().coerceAtLeast(1), displayHeight.toInt().coerceAtLeast(1))
                         )
                     }
                 }
