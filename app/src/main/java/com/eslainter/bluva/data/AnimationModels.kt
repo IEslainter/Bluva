@@ -1,4 +1,4 @@
-package com.eslainter.bluva
+package com.eslainter.bluva.data
 
 import com.eslainter.bluva.*
 
