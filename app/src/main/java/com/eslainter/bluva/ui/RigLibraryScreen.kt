@@ -378,6 +378,33 @@ private fun RigEditorPanel(rig: RigCharacter, onChange: (RigCharacter) -> Unit, 
                                 },
                                 valueRange = range
                             )
+                            Text("Piezas controladas", color = Color.Gray, fontSize = 9.sp)
+                            rig.parts.forEach { target ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        onChange(rig.copy(controllers = rig.controllers.map { current ->
+                                            if (current.id == controller.id) {
+                                                val ids = if (target.id in current.affectedPartIds) current.affectedPartIds - target.id else current.affectedPartIds + target.id
+                                                current.copy(affectedPartIds = ids)
+                                            } else current
+                                        }))
+                                    }.padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = target.id in controller.affectedPartIds,
+                                        onCheckedChange = { checked ->
+                                            onChange(rig.copy(controllers = rig.controllers.map { current ->
+                                                if (current.id == controller.id) {
+                                                    val ids = if (checked) current.affectedPartIds + target.id else current.affectedPartIds - target.id
+                                                    current.copy(affectedPartIds = ids)
+                                                } else current
+                                            }))
+                                        }
+                                    )
+                                    Text(target.name, color = textMain, fontSize = 10.sp)
+                                }
+                            }
                         }
                         TextButton(onClick = { onChange(rig.copy(controllers = rig.controllers.filterNot { it.id == controller.id })) }) { Text("Quitar") }
                     }
