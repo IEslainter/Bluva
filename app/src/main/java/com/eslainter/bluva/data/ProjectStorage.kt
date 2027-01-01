@@ -275,8 +275,17 @@ object ProjectStorage {
 
         val newId = UUID.randomUUID().toString()
         root.put("id", newId)
-        val destination = File(folder(context), "${newId}.json")
-        destination.writeText(root.toString(), Charsets.UTF_8)
+        val directory = folder(context)
+        val destination = File(directory, "${newId}.json")
+        val temporary = File(directory, "${newId}.import.tmp")
+        FileOutputStream(temporary).use { stream ->
+            stream.write(root.toString().toByteArray(Charsets.UTF_8))
+            stream.fd.sync()
+        }
+        if (!temporary.renameTo(destination)) {
+            temporary.delete()
+            throw IOException("Could not store imported project")
+        }
         val imported = loadAll(context).firstOrNull { it.id == newId }
         if (imported == null) {
             destination.delete()
