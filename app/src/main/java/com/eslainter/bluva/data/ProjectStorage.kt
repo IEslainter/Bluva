@@ -148,6 +148,14 @@ object ProjectStorage {
             stream.fd.sync()
         }
         if (destination.exists()) {
+            // Keep a bounded revision history before replacing the current project.
+            val history = File(directory, "history/${project.id}").apply { mkdirs() }
+            val revisionName = "${System.currentTimeMillis()}-${project.updatedAt}.json"
+            val revision = File(history, revisionName)
+            runCatching { destination.copyTo(revision, overwrite = true) }
+            history.listFiles()?.filter { it.isFile && it.extension == "json" }
+                ?.sortedByDescending { it.lastModified() }
+                ?.drop(10)?.forEach { it.delete() }
             if (backup.exists() && !backup.delete()) {
                 temporary.delete()
                 throw IOException("Could not replace project backup")
@@ -162,6 +170,37 @@ object ProjectStorage {
             temporary.delete()
             throw IOException("Could not commit project file")
         }
+    }
+
+    /** Returns newest automatic revisions first. */
+    fun listHistory(context: Context, projectId: String): List<File> {
+        val history = File(folder(context), "history/$projectId")
+        return history.listFiles()
+            ?.filter { it.isFile && it.extension == "json" }
+            ?.sortedByDescending { it.lastModified() }
+            ?: emptyList()
+    }
+
+    /** Restores a selected automatic revision as the current project file. */
+    fun restoreHistory(context: Context, projectId: String, revision: File): Boolean {
+        val history = File(folder(context), "history/$projectId").canonicalFile
+        val candidate = revision.canonicalFile
+        if (candidate.parentFile != history || !candidate.isFile || candidate.extension != "json") return false
+        val parsed = runCatching { JSONObject(candidate.readText(Charsets.UTF_8)) }.getOrNull() ?: return false
+        if (parsed.optString("id") != projectId || parsed.optInt("schemaVersion", -1) != 2) return false
+        val destination = File(folder(context), "$projectId.json")
+        val temporary = File(folder(context), "$projectId.restore.tmp")
+        return runCatching {
+            candidate.copyTo(temporary, overwrite = true)
+            if (destination.exists()) {
+                val safety = File(folder(context), "$projectId.pre-restore.json")
+                destination.copyTo(safety, overwrite = true)
+            }
+            if (!temporary.renameTo(destination)) {
+                temporary.delete()
+                false
+            } else true
+        }.getOrDefault(false)
     }
 
     fun loadAll(context: Context): List<AnimationProject> {
