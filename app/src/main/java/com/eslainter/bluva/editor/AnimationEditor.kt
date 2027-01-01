@@ -263,7 +263,11 @@ fun AnimationEditor(
             drawings.add(insertAt, if (duplicate) existing.toList() else emptyList())
             layer.copy(strokesByFrame = drawings)
         }
-        publishProject(liveProject.copy(frames = newFrames, layers = newLayers))
+        publishProject(liveProject.copy(
+            frames = newFrames,
+            layers = newLayers,
+            lipSyncCues = liveProject.lipSyncCues.mapKeys { (index, _) -> if (index >= insertAt) index + 1 else index }
+        ))
         selectedFrame = insertAt
     }
 
@@ -276,7 +280,17 @@ fun AnimationEditor(
                 if (frameIndex in indices) removeAt(frameIndex)
             })
         }
-        publishProject(liveProject.copy(frames = newFrames, layers = newLayers))
+        publishProject(liveProject.copy(
+            frames = newFrames,
+            layers = newLayers,
+            lipSyncCues = liveProject.lipSyncCues.mapNotNull { (index, cue) ->
+                when {
+                    index == frameIndex -> null
+                    index > frameIndex -> (index - 1) to cue
+                    else -> index to cue
+                }
+            }.toMap()
+        ))
         selectedFrame = frameIndex.coerceAtMost(newFrames.lastIndex)
     }
 
