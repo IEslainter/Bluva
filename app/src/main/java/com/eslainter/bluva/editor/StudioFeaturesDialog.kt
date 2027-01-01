@@ -25,6 +25,11 @@ fun StudioFeaturesDialog(
     val cues = listOf("A", "E", "I", "O", "U", "M-B-P", "F-V", "L", "Sonrisa", "Cerrada", "Abierta")
     val presets = listOf("Lápiz", "Suave", "Texturizado", "Tinta")
     val activeCue = project.lipSyncCues[selectedFrame]
+    var selectedAudioClipId by remember(project.id) {
+        mutableStateOf(project.audioClips.firstOrNull()?.id.orEmpty())
+    }
+    val selectedAudioClip = project.audioClips.firstOrNull { it.id == selectedAudioClipId }
+        ?: project.audioClips.firstOrNull()
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -70,8 +75,75 @@ fun StudioFeaturesDialog(
                         Text("Los pinceles personalizados con textura propia y presión avanzada se incorporarán en una iteración posterior.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     "Audio" -> {
-                        Text("PISTA DE AUDIO", style = MaterialTheme.typography.labelMedium)
+                        Text("PISTAS DE AUDIO", style = MaterialTheme.typography.labelMedium)
                         Text(if (project.audioName.isBlank()) "No hay audio seleccionado" else project.audioName, fontSize = 12.sp)
+                        Text("${project.audioClips.size} clips · edición no destructiva", fontSize = 10.sp)
+                        project.audioClips.forEach { clip ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                FilterChip(
+                                    selected = selectedAudioClip?.id == clip.id,
+                                    onClick = { selectedAudioClipId = clip.id },
+                                    label = { Text("${clip.name} · ${clip.timelineStartMs} ms", fontSize = 9.sp) }
+                                )
+                                TextButton(onClick = {
+                                    onProjectChange(project.copy(audioClips = project.audioClips - clip))
+                                    if (selectedAudioClipId == clip.id) selectedAudioClipId = ""
+                                }) { Text("Quitar") }
+                            }
+                        }
+                        selectedAudioClip?.let { clip ->
+                            Text("Posición: ${clip.timelineStartMs} ms", fontSize = 10.sp)
+                            Slider(
+                                value = clip.timelineStartMs.toFloat().coerceIn(0f, 600000f),
+                                onValueChange = { value ->
+                                    val moved = AudioTimelineEngine.move(clip, value.toLong())
+                                    onProjectChange(project.copy(audioClips = AudioTimelineEngine.normalize(
+                                        project.audioClips.map { if (it.id == clip.id) moved else it }
+                                    )))
+                                },
+                                valueRange = 0f..600000f
+                            )
+                            Text("Entrada: ${clip.sourceStartMs} ms", fontSize = 10.sp)
+                            Slider(
+                                value = clip.sourceStartMs.toFloat().coerceIn(0f, (clip.sourceEndMs - 1L).toFloat()),
+                                onValueChange = { value ->
+                                    AudioTimelineEngine.trimStart(clip, value.toLong())?.let { trimmed ->
+                                        onProjectChange(project.copy(audioClips = project.audioClips.map { if (it.id == clip.id) trimmed else it }))
+                                    }
+                                },
+                                valueRange = 0f..(clip.sourceEndMs - 1L).coerceAtLeast(1L).toFloat()
+                            )
+                            Text("Salida: ${clip.sourceEndMs} ms", fontSize = 10.sp)
+                            Slider(
+                                value = clip.sourceEndMs.toFloat().coerceIn((clip.sourceStartMs + 1L).toFloat(), 3_600_000f),
+                                onValueChange = { value ->
+                                    AudioTimelineEngine.trimEnd(clip, value.toLong())?.let { trimmed ->
+                                        onProjectChange(project.copy(audioClips = project.audioClips.map { if (it.id == clip.id) trimmed else it }))
+                                    }
+                                },
+                                valueRange = (clip.sourceStartMs + 1L).toFloat()..3_600_000f
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TextButton(
+                                    onClick = {
+                                        AudioTimelineEngine.split(clip, clip.sourceStartMs + AudioTimelineEngine.durationMs(clip) / 2L)
+                                            ?.let { (left, right) ->
+                                                onProjectChange(project.copy(audioClips = AudioTimelineEngine.normalize(
+                                                    project.audioClips.filterNot { it.id == clip.id } + left + right
+                                                )))
+                                                selectedAudioClipId = right.id
+                                            }
+                                    },
+                                    enabled = AudioTimelineEngine.durationMs(clip) > 1L
+                                ) { Text("Dividir al medio") }
+                                TextButton(onClick = {
+                                    onProjectChange(project.copy(audioClips = project.audioClips.map {
+                                        if (it.id == clip.id) it.copy(muted = !it.muted) else it
+                                    }))
+                                }) { Text(if (clip.muted) "Activar clip" else "Silenciar clip") }
+                            }
+                            Text("Duración: ${AudioTimelineEngine.durationMs(clip)} ms", fontSize = 10.sp)
+                        }
                         Button(onClick = onChooseAudio, modifier = Modifier.fillMaxWidth()) {
                             Text(if (project.audioUri.isBlank()) "Importar audio" else "Cambiar audio")
                         }
