@@ -223,7 +223,7 @@ fun AnimationEditor(
         if (desktopMode) {
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().padding(6.dp)) {
-                    EditorTopBar(project, onBack, { showFps = true }, { showSettings = true })
+                    EditorTopBar(project, onBack, { showFps = true }, { showSettings = true }, playing, frameIndex, frames.size, { playing = !playing }, { selectedFrame = (frameIndex - 1).coerceAtLeast(0); playing = false }, { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex); playing = false })
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -258,12 +258,6 @@ fun AnimationEditor(
                         currentPoints = currentPoints,
                         onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) }
                     )
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("${project.fps} FPS", color = accent, fontSize = 10.sp)
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { playing = !playing }) { Text(if (playing) "Pausar" else "Reproducir") }
-                        Text("Fotograma ${frameIndex + 1}/${frames.size}", color = textMain, fontSize = 10.sp)
-                    }
                 }
                 if (showTimelineWindow) {
                     WorkspaceWindow("Timeline", IntOffset(18, 280), 520.dp, 320.dp, { showTimelineWindow = false }) {
@@ -328,7 +322,7 @@ fun AnimationEditor(
             }
         } else {
             Column(Modifier.fillMaxSize().padding(6.dp)) {
-                EditorTopBar(project, onBack, { showFps = true }, { showSettings = true })
+                EditorTopBar(project, onBack, { showFps = true }, { showSettings = true }, playing, frameIndex, frames.size, { playing = !playing }, { selectedFrame = (frameIndex - 1).coerceAtLeast(0); playing = false }, { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex); playing = false })
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
