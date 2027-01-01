@@ -35,7 +35,6 @@ fun AnimationEditor(
     var showSettings by remember { mutableStateOf(false) }
     var showTimelineWindow by remember(project.id) { mutableStateOf(true) }
     var showBrushWindow by remember(project.id) { mutableStateOf(false) }
-    var showLayersWindow by remember(project.id) { mutableStateOf(false) }
     val animationEngine = remember(project.id) { BluvaAnimationEngine() }
     val currentPoints = remember(project.id) { mutableStateListOf<DrawingPoint>() }
     val undoStack = remember(project.id) { mutableStateListOf<List<DrawingStroke>>() }
@@ -238,7 +237,6 @@ fun AnimationEditor(
                         Divider(Modifier.width(1.dp).height(24.dp), color = panel2)
                         TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
                         TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
-                        TextButton(onClick = { showLayersWindow = !showLayersWindow }) { Text(if (showLayersWindow) "Ocultar capas" else "Capas") }
                     }
                     DrawingCanvas(
                         modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp),
@@ -274,6 +272,20 @@ fun AnimationEditor(
                             { selectedFrame = it; playing = false },
                             { selectedLayerId = it }, ::addLayer,
                             { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
+               ,
+                            currentLayer,
+                            { updateSelectedLayer { layer -> layer.copy(name = it.take(28)) } },
+                            { updateSelectedLayer { it.copy(visible = !it.visible) } },
+                            { updateSelectedLayer { it.copy(locked = !it.locked) } },
+                            { updateSelectedLayer { layer -> layer.copy(opacity = it) } },
+                            { updateSelectedLayer { layer -> layer.copy(depth = it) } },
+                            {
+                                if (safeLayers.size > 1) {
+                                    val remaining = safeLayers.filterNot { it.id == currentLayer.id }
+                                    updateLayers(remaining)
+                                    selectedLayerId = remaining.first().id
+                                }
+                            }
                         )
                     }
                 }
@@ -313,28 +325,6 @@ fun AnimationEditor(
                         )
                     }
                 }
-                if (showLayersWindow) {
-                    WorkspaceWindow("Capas", IntOffset(35, 65), 245.dp, 300.dp, { showLayersWindow = false }) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            LayerStrip(safeLayers, currentLayer.id, { selectedLayerId = it }, ::addLayer)
-                            LayerProperties(
-                                layer = currentLayer,
-                                onRename = { updateSelectedLayer { layer -> layer.copy(name = it.take(28)) } },
-                                onVisibility = { updateSelectedLayer { it.copy(visible = !it.visible) } },
-                                onLock = { updateSelectedLayer { it.copy(locked = !it.locked) } },
-                                onOpacity = { updateSelectedLayer { layer -> layer.copy(opacity = it) } },
-                                onDepth = { updateSelectedLayer { layer -> layer.copy(depth = it) } },
-                                onDelete = {
-                                    if (safeLayers.size > 1) {
-                                        val remaining = safeLayers.filterNot { it.id == currentLayer.id }
-                                        updateLayers(remaining)
-                                        selectedLayerId = remaining.first().id
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
             }
         } else {
             Column(Modifier.fillMaxSize().padding(6.dp)) {
@@ -352,7 +342,6 @@ fun AnimationEditor(
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
                     TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
-                    TextButton(onClick = { showLayersWindow = !showLayersWindow }) { Text(if (showLayersWindow) "Ocultar capas" else "Capas") }
                 }
                 DrawingCanvas(
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp),
@@ -386,31 +375,27 @@ fun AnimationEditor(
                     }
                     ColorPalette(selectedColor) { selectedColor = it; publishProject(liveProject.copy(selectedColor = it)) }
                 }
-                if (showLayersWindow) {
-                    LayerStrip(safeLayers, currentLayer.id, { selectedLayerId = it }, ::addLayer)
-                    LayerProperties(
-                        layer = currentLayer,
-                        onRename = { updateSelectedLayer { layer -> layer.copy(name = it.take(28)) } },
-                        onVisibility = { updateSelectedLayer { it.copy(visible = !it.visible) } },
-                        onLock = { updateSelectedLayer { it.copy(locked = !it.locked) } },
-                        onOpacity = { updateSelectedLayer { layer -> layer.copy(opacity = it) } },
-                        onDepth = { updateSelectedLayer { layer -> layer.copy(depth = it) } },
-                        onDelete = {
-                            if (safeLayers.size > 1) {
-                                val remaining = safeLayers.filterNot { it.id == currentLayer.id }
-                                updateLayers(remaining)
-                                selectedLayerId = remaining.first().id
-                            }
-                        }
-                    )
-                }
                 if (showTimelineWindow) {
                     Timeline(
                         project, safeLayers, currentLayer.id, frameIndex,
                         { selectedFrame = it; playing = false },
                         { selectedLayerId = it }, ::addLayer,
                         { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
-                    )
+           ,
+                        currentLayer,
+                        { updateSelectedLayer { layer -> layer.copy(name = it.take(28)) } },
+                        { updateSelectedLayer { it.copy(visible = !it.visible) } },
+                        { updateSelectedLayer { it.copy(locked = !it.locked) } },
+                        { updateSelectedLayer { layer -> layer.copy(opacity = it) } },
+                        { updateSelectedLayer { layer -> layer.copy(depth = it) } },
+                        {
+                            if (safeLayers.size > 1) {
+                                val remaining = safeLayers.filterNot { it.id == currentLayer.id }
+                                updateLayers(remaining)
+                                selectedLayerId = remaining.first().id
+                            }
+                        }
+                        )
                 }
             }
         }
