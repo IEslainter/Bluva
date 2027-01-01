@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.IntOffset
 import com.eslainter.bluva.data.*
 import com.eslainter.bluva.engine.AnimationPlaybackMode
 import com.eslainter.bluva.engine.BluvaAnimationEngine
@@ -18,7 +19,8 @@ import java.util.UUID
 fun AnimationEditor(
     project: AnimationProject,
     onChange: (AnimationProject) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    desktopMode: Boolean
 ) {
     var selectedFrame by remember(project.id) { mutableIntStateOf(0) }
     var selectedLayerId by remember(project.id) {
@@ -30,6 +32,9 @@ fun AnimationEditor(
     var playing by remember(project.id) { mutableStateOf(false) }
     var showFps by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showTimelineWindow by remember(project.id) { mutableStateOf(true) }
+    var showBrushWindow by remember(project.id) { mutableStateOf(true) }
+    var showLayersWindow by remember(project.id) { mutableStateOf(true) }
     val animationEngine = remember(project.id) { BluvaAnimationEngine() }
     val currentPoints = remember(project.id) { mutableStateListOf<DrawingPoint>() }
     val undoStack = remember(project.id) { mutableStateListOf<List<DrawingStroke>>() }
@@ -217,20 +222,25 @@ fun AnimationEditor(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val desktopLayout = maxWidth >= 720.dp
 
-        if (desktopLayout) {
-            Row(
-                Modifier.fillMaxSize().padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                ToolRail(
-                    selectedTool = selectedTool,
-                    onTool = { selectedTool = it; onChange(project.copy(selectedTool = it)) },
-                    onUndo = ::undo,
-                    onRedo = ::redo
-                )
-                Column(Modifier.weight(1f).fillMaxHeight()) {
+        if (desktopMode) {
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(6.dp)) {
                     EditorTopBar(project, onBack, { showFps = true }, { showSettings = true })
-                    LayerStrip(safeLayers, currentLayer.id, { selectedLayerId = it }, ::addLayer)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea", "Rectángulo", "Elipse").forEach {
+                            ToolButton(it, selectedTool == it) { selectedTool = it }
+                        }
+                        ToolButton("Undo", false, ::undo)
+                        ToolButton("Redo", false, ::redo)
+                        Divider(Modifier.width(1.dp).height(24.dp), color = panel2)
+                        TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
+                        TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
+                        TextButton(onClick = { showLayersWindow = !showLayersWindow }) { Text(if (showLayersWindow) "Ocultar capas" else "Capas") }
+                    }
                     DrawingCanvas(
                         modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp),
                         layers = safeLayers,
@@ -250,17 +260,129 @@ fun AnimationEditor(
                         currentPoints = currentPoints,
                         onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) }
                     )
-                    Timeline(
-                        project, safeLayers, currentLayer.id, frameIndex,
-                        { selectedFrame = it; playing = false },
-                        { selectedLayerId = it }, ::addLayer,
-                        { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
-                    )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("${project.fps} FPS", color = accent, fontSize = 10.sp)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { playing = !playing }) { Text(if (playing) "Pausar" else "Reproducir") }
+                        Text("Fotograma ${frameIndex + 1}/${frames.size}", color = textMain, fontSize = 10.sp)
+                    }
                 }
-                Column(
-                    Modifier.width(180.dp).fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                if (showTimelineWindow) {
+                    WorkspaceWindow("Timeline", IntOffset(18, 430), 520.dp, 190.dp, { showTimelineWindow = false }) {
+                        Timeline(
+                            project, safeLayers, currentLayer.id, frameIndex,
+                            { selectedFrame = it; playing = false },
+                            { selectedLayerId = it }, ::addLayer,
+                            { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
+                        )
+                    }
+                }
+                if (showBrushWindow) {
+                    WorkspaceWindow("Pincel y animación", IntOffset(560, 55), 250.dp, 520.dp, { showBrushWindow = false }) {
+                        PropertiesPanel(
+                            color = selectedColor,
+                            onColor = { selectedColor = it; publishProject(liveProject.copy(selectedColor = it)) },
+                            brushSize = brushSize,
+                            onBrushSize = { brushSize = it; publishProject(liveProject.copy(brushSize = it)) },
+                            onion = project.onionSkin,
+                            onOnion = { publishProject(liveProject.copy(onionSkin = it)) },
+                            onionPrevious = project.onionPrevious,
+                            onionNext = project.onionNext,
+                            onionOpacity = project.onionOpacity,
+                            onOnionPrevious = { publishProject(liveProject.copy(onionPrevious = it)) },
+                            onOnionNext = { publishProject(liveProject.copy(onionNext = it)) },
+                            onOnionOpacity = { publishProject(liveProject.copy(onionOpacity = it)) },
+                            fps = project.fps,
+                            onFps = { showFps = true },
+                            playing = playing,
+                            onPlay = { playing = !playing },
+                            onPrevious = { selectedFrame = (frameIndex - 1).coerceAtLeast(0) },
+                            onNext = { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex) },
+                            cameraZoom = project.cameraZoom,
+                            onCameraZoom = { publishProject(liveProject.copy(cameraZoom = it)) },
+                            cameraOffsetX = project.cameraOffsetX,
+                            onCameraOffsetX = { publishProject(liveProject.copy(cameraOffsetX = it)) },
+                            cameraOffsetY = project.cameraOffsetY,
+                            onCameraOffsetY = { publishProject(liveProject.copy(cameraOffsetY = it)) },
+                            playbackMode = project.playbackMode,
+                            onPlaybackMode = { publishProject(liveProject.copy(playbackMode = it)) },
+                            showGrid = project.showGrid,
+                            onShowGrid = { publishProject(liveProject.copy(showGrid = it)) }
+                        )
+                    }
+                }
+                if (showLayersWindow) {
+                    WorkspaceWindow("Capas", IntOffset(35, 65), 245.dp, 300.dp, { showLayersWindow = false }) {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            LayerStrip(safeLayers, currentLayer.id, { selectedLayerId = it }, ::addLayer)
+                            LayerProperties(
+                                layer = currentLayer,
+                                onRename = { updateSelectedLayer { layer -> layer.copy(name = it.take(28)) } },
+                                onVisibility = { updateSelectedLayer { it.copy(visible = !it.visible) } },
+                                onLock = { updateSelectedLayer { it.copy(locked = !it.locked) } },
+                                onOpacity = { updateSelectedLayer { layer -> layer.copy(opacity = it) } },
+                                onDepth = { updateSelectedLayer { layer -> layer.copy(depth = it) } },
+                                onDelete = {
+                                    if (safeLayers.size > 1) {
+                                        val remaining = safeLayers.filterNot { it.id == currentLayer.id }
+                                        updateLayers(remaining)
+                                        selectedLayerId = remaining.first().id
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(6.dp)) {
+                EditorTopBar(project, onBack, { showFps = true }, { showSettings = true })
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea", "Rectángulo", "Elipse").forEach {
+                        ToolButton(it, selectedTool == it) { selectedTool = it; publishProject(liveProject.copy(selectedTool = it)) }
+                    }
+                    ToolButton("Undo", false, ::undo)
+                    ToolButton("Redo", false, ::redo)
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
+                    TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
+                    TextButton(onClick = { showLayersWindow = !showLayersWindow }) { Text(if (showLayersWindow) "Ocultar capas" else "Capas") }
+                }
+                DrawingCanvas(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp),
+                    layers = safeLayers,
+                    frameIndex = frameIndex,
+                    selectedLayerId = currentLayer.id,
+                    onion = project.onionSkin,
+                    onionPrevious = project.onionPrevious,
+                    onionNext = project.onionNext,
+                    onionOpacity = project.onionOpacity,
+                    tool = selectedTool,
+                    color = selectedColor,
+                    brushSize = brushSize,
+                    cameraZoom = project.cameraZoom,
+                    cameraOffsetX = project.cameraOffsetX,
+                    cameraOffsetY = project.cameraOffsetY,
+                    showGrid = project.showGrid,
+                    currentPoints = currentPoints,
+                    onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) }
+                )
+                if (showBrushWindow) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Pincel ${brushSize.toInt()}", color = textMain, fontSize = 9.sp)
+                        Slider(value = brushSize, onValueChange = { brushSize = it; publishProject(liveProject.copy(brushSize = it)) }, valueRange = 0.5f..60f, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showSettings = true }, contentPadding = PaddingValues(2.dp)) { Text("Ajustes", fontSize = 10.sp) }
+                        TextButton(onClick = { showFps = true }, contentPadding = PaddingValues(2.dp)) { Text("${project.fps} FPS", fontSize = 10.sp) }
+                        TextButton(onClick = { playing = !playing }, contentPadding = PaddingValues(2.dp)) { Text(if (playing) "Pausa" else "Play", fontSize = 10.sp) }
+                    }
+                    ColorPalette(selectedColor) { selectedColor = it; publishProject(liveProject.copy(selectedColor = it)) }
+                }
+                if (showLayersWindow) {
+                    LayerStrip(safeLayers, currentLayer.id, { selectedLayerId = it }, ::addLayer)
                     LayerProperties(
                         layer = currentLayer,
                         onRename = { updateSelectedLayer { layer -> layer.copy(name = it.take(28)) } },
@@ -276,35 +398,13 @@ fun AnimationEditor(
                             }
                         }
                     )
-                    PropertiesPanel(
-                        color = selectedColor,
-                        onColor = { selectedColor = it; onChange(project.copy(selectedColor = it)) },
-                        brushSize = brushSize,
-                        onBrushSize = { brushSize = it; onChange(project.copy(brushSize = it)) },
-                        onion = project.onionSkin,
-                        onOnion = { publishProject(liveProject.copy(onionSkin = it)) },
-                        onionPrevious = project.onionPrevious,
-                        onionNext = project.onionNext,
-                        onionOpacity = project.onionOpacity,
-                        onOnionPrevious = { onChange(project.copy(onionPrevious = it)) },
-                        onOnionNext = { onChange(project.copy(onionNext = it)) },
-                        onOnionOpacity = { onChange(project.copy(onionOpacity = it)) },
-                        fps = project.fps,
-                        onFps = { showFps = true },
-                        playing = playing,
-                        onPlay = { playing = !playing },
-                        onPrevious = { selectedFrame = (frameIndex - 1).coerceAtLeast(0) },
-                        onNext = { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex) },
-                        cameraZoom = project.cameraZoom,
-                        onCameraZoom = { publishProject(liveProject.copy(cameraZoom = it)) },
-                        cameraOffsetX = project.cameraOffsetX,
-                        onCameraOffsetX = { onChange(project.copy(cameraOffsetX = it)) },
-                        cameraOffsetY = project.cameraOffsetY,
-                        onCameraOffsetY = { onChange(project.copy(cameraOffsetY = it)) },
-                        playbackMode = project.playbackMode,
-                        onPlaybackMode = { onChange(project.copy(playbackMode = it)) },
-                        showGrid = project.showGrid,
-                        onShowGrid = { publishProject(liveProject.copy(showGrid = it)) }
+                }
+                if (showTimelineWindow) {
+                    Timeline(
+                        project, safeLayers, currentLayer.id, frameIndex,
+                        { selectedFrame = it; playing = false },
+                        { selectedLayerId = it }, ::addLayer,
+                        { addFrame(false) }, { addFrame(true) }, ::deleteFrame, ::changeExposure
                     )
                 }
             }
