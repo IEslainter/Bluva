@@ -69,6 +69,27 @@ object RigAnimationEngine {
         }
     }
 
+    /**
+     * Returns a render-ready copy with evaluated local transforms and discrete states.
+     * Stored keyframes and the source rig remain unchanged.
+     */
+    fun evaluateCharacter(
+        rig: RigCharacter,
+        frame: Int,
+        interpolation: RigInterpolation = RigInterpolation.LINEAR
+    ): RigCharacter {
+        val evaluated = evaluate(rig, frame, interpolation).associateBy { it.partId }
+        return rig.copy(parts = rig.parts.map { part ->
+            val state = evaluated[part.id] ?: return@map part
+            part.copy(
+                transform = state.transform,
+                depth = state.depth,
+                visible = state.visible,
+                variants = if (state.variantId == null) part.variants else part.variants
+            )
+        })
+    }
+
     fun applyPose(rig: RigCharacter, pose: RigPose, frame: Int = 0): RigCharacter {
         val safeFrame = frame.coerceAtLeast(0)
         return rig.copy(parts = rig.parts.map { part ->
