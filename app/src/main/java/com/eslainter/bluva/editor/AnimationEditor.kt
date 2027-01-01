@@ -1,5 +1,7 @@
 package com.eslainter.bluva
 
+import com.eslainter.bluva.*
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
