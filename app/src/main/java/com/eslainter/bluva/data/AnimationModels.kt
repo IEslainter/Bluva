@@ -37,6 +37,7 @@ data class AnimationProject(
     val fps: Int = 12,
     val frames: List<AnimationFrame> = listOf(AnimationFrame()),
     val brushSize: Float = 5f,
+    val stabilizer: Int = 0,
     val selectedColor: Int = 0xFF2585D1.toInt(),
     val selectedTool: String = "Lápiz",
     val onionSkin: Boolean = true,
