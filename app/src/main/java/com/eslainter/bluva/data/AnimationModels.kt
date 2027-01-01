@@ -32,6 +32,17 @@ data class AnimationLayer(
     val strokesByFrame: List<List<DrawingStroke>> = emptyList()
 )
 
+data class AudioClip(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "Audio",
+    val uri: String,
+    val timelineStartMs: Long = 0L,
+    val sourceStartMs: Long = 0L,
+    val sourceEndMs: Long = 1L,
+    val volume: Float = 1f,
+    val muted: Boolean = false
+)
+
 data class AnimationProject(
     val id: String,
     val name: String,
@@ -58,6 +69,7 @@ data class AnimationProject(
     val audioName: String = "",
     val audioOffsetMs: Int = 0,
     val audioVolume: Float = 1f,
+    val audioClips: List<AudioClip> = emptyList(),
     val lipSyncCues: Map<Int, String> = emptyMap(),
     val brushPreset: String = "Lápiz",
     val updatedAt: Long = System.currentTimeMillis()
