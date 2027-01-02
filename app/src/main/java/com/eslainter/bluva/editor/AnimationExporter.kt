@@ -162,6 +162,32 @@ object AnimationExporter {
             else android.graphics.PointF(it.x, it.y)
         }
         val first = points.first()
+        if (stroke.brushImagePath.isNotBlank() && !stroke.isEraser) {
+            val bitmap = runCatching { BitmapFactory.decodeFile(stroke.brushImagePath) }.getOrNull()
+            if (bitmap != null) {
+                val stampPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = android.graphics.Color.alpha(stroke.color) }
+                val stampWidth = paint.strokeWidth.coerceAtLeast(1f) * 2f
+                val stampHeight = stampWidth * bitmap.height.toFloat() / bitmap.width.toFloat().coerceAtLeast(1f)
+                val stampPoints = mutableListOf<android.graphics.PointF>()
+                if (points.size == 1) stampPoints.add(points.first())
+                else points.zipWithNext().forEach { (from, to) ->
+                    val dx = to.x - from.x
+                    val dy = to.y - from.y
+                    val distance = sqrt(dx * dx + dy * dy)
+                    val steps = (distance / (stampWidth * 0.22f).coerceAtLeast(1f)).toInt().coerceIn(1, 3000)
+                    for (step in 0..steps) {
+                        val t = step.toFloat() / steps
+                        stampPoints.add(android.graphics.PointF(from.x + dx * t, from.y + dy * t))
+                    }
+                }
+                stampPoints.forEach { point ->
+                    val rect = android.graphics.RectF(point.x - stampWidth / 2f, point.y - stampHeight / 2f, point.x + stampWidth / 2f, point.y + stampHeight / 2f)
+                    canvas.drawBitmap(bitmap, null, rect, stampPaint)
+                }
+                bitmap.recycle()
+                return
+            }
+        }
         if (points.size == 1) {
             paint.style = Paint.Style.FILL
             canvas.drawCircle(first.x, first.y, (paint.strokeWidth / 2f).coerceAtLeast(0.5f), paint)
