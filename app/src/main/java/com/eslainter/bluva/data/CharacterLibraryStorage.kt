@@ -173,6 +173,17 @@ object CharacterLibraryStorage {
         return updated to asset
     }
 
+    fun copyAssetToProject(context: Context, asset: CharacterAsset, projectId: String): String {
+        require(asset.mimeType == "image/png" || asset.mimeType == "image/jpeg") { "Este formato todavía no se puede colocar en el lienzo" }
+        val source = File(asset.localPath)
+        require(source.isFile) { "El archivo original ya no existe" }
+        val destinationDir = File(context.filesDir, "bluva_projects/assets/$projectId").apply { mkdirs() }
+        val extension = source.extension.ifBlank { "png" }
+        val destination = File(destinationDir, "${asset.id}.$extension")
+        if (!destination.exists()) source.copyTo(destination, overwrite = true)
+        return destination.absolutePath
+    }
+
     fun deleteAsset(context: Context, assetId: String): CharacterLibrarySnapshot {
         val current = load(context)
         val asset = current.assets.firstOrNull { it.id == assetId } ?: return current
