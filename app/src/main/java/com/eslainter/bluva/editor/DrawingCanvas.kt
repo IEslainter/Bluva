@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import com.eslainter.bluva.data.AnimationLayer
 import com.eslainter.bluva.data.DrawingPoint
 import com.eslainter.bluva.data.DrawingStroke
-import kotlin.math.sqrt
 import kotlin.random.Random
 
 @Composable
