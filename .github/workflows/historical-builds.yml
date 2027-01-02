@@ -10,7 +10,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: bluva-historical-builds
@@ -111,11 +111,57 @@ jobs:
             exit 1
           fi
 
-      - name: Upload historical APKs
+      - name: Checkout APK distribution branch
+        uses: actions/checkout@v4
+        with:
+          ref: bluva-updates
+          path: updates
+          fetch-depth: 0
+          token: ${{ github.token }}
+
+      - name: Publish historical APKs without replacing existing files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p updates/releases
+          ADDED=0
+          SKIPPED=0
+
+          shopt -s nullglob
+          for APK in historical-apks/*.apk; do
+            NAME="$(basename "$APK")"
+            DEST="updates/releases/$NAME"
+
+            if [ -e "$DEST" ]; then
+              echo "SKIPPED $NAME - already exists; keeping the published file unchanged."
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+
+            cp "$APK" "$DEST"
+            git -C updates add -- "releases/$NAME"
+            echo "QUEUED $NAME"
+            ADDED=$((ADDED + 1))
+          done
+
+          echo "New APKs: $ADDED"
+          echo "Existing APKs preserved: $SKIPPED"
+
+          if [ "$ADDED" -eq 0 ]; then
+            echo "No new APKs to publish."
+            exit 0
+          fi
+
+          git -C updates config user.name "github-actions[bot]"
+          git -C updates config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C updates commit -m "Publish rebuilt historical Bluva APKs"
+          git -C updates push origin HEAD:bluva-updates
+
+      - name: Upload historical build report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Bluva-Historical-APKs
-          path: historical-apks/
+          name: Bluva-Historical-Build-Report
+          path: historical-apks/BUILD-REPORT.txt
           if-no-files-found: warn
           retention-days: 30
