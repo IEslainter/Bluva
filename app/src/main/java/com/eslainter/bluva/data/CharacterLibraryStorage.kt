@@ -202,6 +202,57 @@ object CharacterLibraryStorage {
         return updated to asset
     }
 
+    @Synchronized
+    fun extractProjectDrawings(context: Context, characterId: String, folderPath: String, uri: Uri): Pair<CharacterLibrarySnapshot, Int> {
+        val current = load(context)
+        require(current.characters.any { it.id == characterId }) { "Personaje no encontrado" }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > 64 * 1024 * 1024) throw IOException("El proyecto supera 64 MB")
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        } ?: throw IOException("No se pudo abrir el proyecto")
+        val root = JSONObject(String(bytes, Charsets.UTF_8))
+        require(root.optString("format") == "BLUVA" && root.optInt("fileVersion", -1) == 1) { "El archivo no es un proyecto BLUVA compatible" }
+        val layers = root.optJSONArray("layers") ?: JSONArray()
+        val projectName = root.optString("name", "Proyecto")
+        val directory = File(root(context), "assets/$characterId/drawings").apply { mkdirs() }
+        val added = mutableListOf<CharacterAsset>()
+        for (i in 0 until layers.length()) {
+            val layer = layers.optJSONObject(i) ?: continue
+            val cels = layer.optJSONArray("cels") ?: continue
+            val layerName = layer.optString("name", "Capa ${i + 1}")
+            for (frame in 0 until cels.length()) {
+                val strokes = jsonToStrokes(cels.optJSONArray(frame))
+                if (strokes.isEmpty()) continue
+                val id = UUID.randomUUID().toString()
+                val drawingBytes = strokesToJson(strokes).toString().toByteArray(Charsets.UTF_8)
+                val file = File(directory, "$id.json")
+                file.writeBytes(drawingBytes)
+                val hash = MessageDigest.getInstance("SHA-256").digest(drawingBytes).joinToString("") { "%02x".format(it) }
+                added.add(CharacterAsset(
+                    id = id, characterId = characterId,
+                    name = "$projectName · $layerName · F${frame + 1}",
+                    folderPath = folderPath.trim('/'),
+                    originalName = "$projectName.bluva",
+                    mimeType = "application/vnd.bluva.drawing",
+                    localPath = file.absolutePath,
+                    sha256 = hash,
+                    strokes = strokes
+                ))
+            }
+        }
+        val updated = current.copy(assets = current.assets + added).also { save(context, it) }
+        return updated to added.size
+    }
+
     fun copyAssetToProject(context: Context, asset: CharacterAsset, projectId: String): String {
         require(asset.mimeType == "image/png" || asset.mimeType == "image/jpeg") { "Este formato todavía no se puede colocar en el lienzo" }
         val source = File(asset.localPath)
