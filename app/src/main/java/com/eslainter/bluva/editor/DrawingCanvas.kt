@@ -57,6 +57,7 @@ fun DrawingCanvas(
     cameraOffsetY: Float,
     canvasWidth: Int,
     canvasHeight: Int,
+    customBrushPath: String,
     backgroundColor: Color,
     showGrid: Boolean,
     currentPoints: MutableList<DrawingPoint>,
@@ -75,6 +76,14 @@ fun DrawingCanvas(
             val path = layer.imagePathsByFrame.getOrNull(frameIndex)
             val bitmap = path?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
             if (bitmap == null) null else layer.id to bitmap
+        }.toMap()
+    }
+    val brushImages: Map<String, ImageBitmap> = remember(layers, customBrushPath) {
+        val paths = layers.flatMap { layer -> layer.strokesByFrame.flatten().map { it.brushImagePath } }
+            .filter { it.isNotBlank() }.toSet() + listOf(customBrushPath).filter { it.isNotBlank() }
+        paths.mapNotNull { path ->
+            val bitmap = runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+            if (bitmap == null) null else path to bitmap
         }.toMap()
     }
 
@@ -187,7 +196,8 @@ fun DrawingCanvas(
                                             normalized = true,
                                             shape = strokeShape,
                                             brushPreset = if (tool == "Lápiz") "Lápiz" else brushPreset,
-                                            widthNormalized = false
+                                            widthNormalized = false,
+                                            brushImagePath = if (tool == "Pincel PNG") customBrushPath else ""
                                         )
                                     )
                                 }
@@ -239,6 +249,27 @@ fun DrawingCanvas(
             val start = points.first()
             val end = points.last()
             val blend = if (stroke.isEraser) BlendMode.Clear else BlendMode.SrcOver
+            val customImage = brushImages[stroke.brushImagePath]
+            if (customImage != null && !stroke.isEraser) {
+                val stampWidth = width.coerceAtLeast(1f) * 2f
+                val stampHeight = stampWidth * customImage.height.toFloat() / customImage.width.toFloat().coerceAtLeast(1f)
+                val stampPoints = mutableListOf<Offset>()
+                if (points.size == 1) stampPoints.add(points.first())
+                else points.zipWithNext().forEach { (from, to) ->
+                    val distance = (to - from).getDistance()
+                    val steps = (distance / (stampWidth * 0.22f).coerceAtLeast(1f)).toInt().coerceIn(1, 3000)
+                    for (step in 0..steps) stampPoints.add(from + (to - from) * (step.toFloat() / steps))
+                }
+                stampPoints.forEach { point ->
+                    drawImage(
+                        image = customImage,
+                        dstOffset = IntOffset((point.x - stampWidth / 2f).toInt(), (point.y - stampHeight / 2f).toInt()),
+                        dstSize = IntSize(stampWidth.toInt().coerceAtLeast(1), stampHeight.toInt().coerceAtLeast(1)),
+                        alpha = paint.alpha
+                    )
+                }
+                return
+            }
 
             when (stroke.shape) {
                 "rectangle" -> {
@@ -388,7 +419,8 @@ fun DrawingCanvas(
                             normalized = true,
                             shape = previewShape,
                             brushPreset = if (tool == "Lápiz") "Lápiz" else brushPreset,
-                            widthNormalized = false
+                            widthNormalized = false,
+                            brushImagePath = if (tool == "Pincel PNG") customBrushPath else ""
                         )
                     )
                 }
