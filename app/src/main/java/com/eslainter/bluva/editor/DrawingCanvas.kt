@@ -87,11 +87,24 @@ fun DrawingCanvas(
         }.toMap()
     }
 
+    val documentAspect = canvasWidth.toFloat() / canvasHeight.coerceAtLeast(1).toFloat()
+
     Box(
-        modifier.background(if (backgroundColor == Color.White) Color(0xFF6B7280) else Color(0xFFB8BEC7)).padding(10.dp)
+        modifier.fillMaxSize()
+            .background(if (backgroundColor == Color.White) Color(0xFF6B7280) else Color(0xFFB8BEC7))
+            .padding(10.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
-    Canvas(
-        Modifier.fillMaxSize()
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = androidx.compose.ui.Alignment.Center
+        ) {
+            val availableAspect = maxWidth / maxHeight
+            val sheetWidth = if (availableAspect > documentAspect) maxHeight * documentAspect else maxWidth
+            val sheetHeight = if (availableAspect > documentAspect) maxHeight else maxWidth / documentAspect
+
+            Canvas(
+        Modifier.size(sheetWidth, sheetHeight)
             .clip(RoundedCornerShape(5.dp))
             .background(backgroundColor)
             .pointerInput(tool, color, brushSize, stabilizer, brushPreset, customBrushPath, frameIndex, selectedLayerId, selectedLayerDepth, documentMinSide, cameraZoom, cameraOffsetX, cameraOffsetY) {
@@ -427,6 +440,7 @@ fun DrawingCanvas(
             }
             drawContext.canvas.restore()
         }
-    }
+            }
+        }
     }
 }
