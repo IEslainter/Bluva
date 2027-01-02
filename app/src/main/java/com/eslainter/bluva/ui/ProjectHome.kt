@@ -135,10 +135,10 @@ fun ProjectHome(
                         Text("Espacio de trabajo", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Modo escritorio", color = textMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Activa una distribución pensada para trabajar con paneles.", color = Color.Gray, fontSize = 9.sp)
+                                Text("Modo escritorio permanente", color = textMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("La distribución de escritorio siempre está activa.", color = Color.Gray, fontSize = 9.sp)
                             }
-                            Switch(checked = desktopMode, onCheckedChange = onDesktopMode)
+                            Switch(checked = true, onCheckedChange = null)
                         }
                         Divider(color = panel2)
                         Text("Apariencia", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
