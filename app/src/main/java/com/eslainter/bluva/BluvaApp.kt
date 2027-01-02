@@ -65,7 +65,8 @@ fun BluvaApp() {
     var showProjectImportDialog by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<AnimationProject?>(null) }
     val preferences = remember { context.getSharedPreferences("bluva_preferences", android.content.Context.MODE_PRIVATE) }
-    var desktopMode by remember { mutableStateOf(preferences.getBoolean("desktop_mode", false)) }
+    var desktopMode by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { preferences.edit().putBoolean("desktop_mode", true).apply() }
     var appearanceMode by remember { mutableStateOf(preferences.getString("appearance_mode", "Oscuro") ?: "Oscuro") }
     var accentName by remember { mutableStateOf(preferences.getString("accent_name", "Azul") ?: "Azul") }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
@@ -294,8 +295,8 @@ fun BluvaApp() {
                     onOpenCharacterLibrary = { showCharacterLibrary = true },
                     desktopMode = desktopMode,
                     onDesktopMode = {
-                        desktopMode = it
-                        preferences.edit().putBoolean("desktop_mode", it).apply()
+                        desktopMode = true
+                        preferences.edit().putBoolean("desktop_mode", true).apply()
                     },
                     appearanceMode = appearanceMode,
                     onAppearanceMode = {
