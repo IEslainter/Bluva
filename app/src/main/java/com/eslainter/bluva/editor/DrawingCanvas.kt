@@ -63,6 +63,7 @@ fun DrawingCanvas(
     onCameraChange: (Float, Float, Float) -> Unit
 ) {
     val documentMinSide = minOf(canvasWidth, canvasHeight).coerceAtLeast(1).toFloat()
+    val selectedLayerDepth = layers.firstOrNull { it.id == selectedLayerId }?.depth ?: 0f
     val latestCommit = rememberUpdatedState(onCommit)
     val latestCameraChange = rememberUpdatedState(onCameraChange)
     var viewportZoom by remember(cameraZoom) { mutableFloatStateOf(cameraZoom) }
@@ -80,12 +81,12 @@ fun DrawingCanvas(
         modifier
             .clip(RoundedCornerShape(8.dp))
             .background(Color.White)
-            .pointerInput(tool, color, brushSize, stabilizer, frameIndex, selectedLayerId, cameraZoom, cameraOffsetX, cameraOffsetY) {
+            .pointerInput(tool, color, brushSize, stabilizer, brushPreset, frameIndex, selectedLayerId, selectedLayerDepth, documentMinSide, cameraZoom, cameraOffsetX, cameraOffsetY) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val drawingFrameIndex = frameIndex
                     val drawingLayerId = selectedLayerId
-                    val selectedDepth = layers.firstOrNull { it.id == selectedLayerId }?.depth ?: 0f
+                    val selectedDepth = selectedLayerDepth
                     val parallax = 1f - selectedDepth.coerceIn(0f, 100f) / 100f
                     val depthScale = 1f - selectedDepth.coerceIn(0f, 100f) / 500f
                     val canvasCenter = Offset(size.width / 2f, size.height / 2f)
