@@ -28,6 +28,8 @@ import com.eslainter.bluva.data.AnimationProject
 import com.eslainter.bluva.data.ProjectStorage
 import com.eslainter.bluva.data.CharacterLibraryStorage
 import com.eslainter.bluva.data.CharacterLibrarySnapshot
+import com.eslainter.bluva.data.BluvaRelease
+import com.eslainter.bluva.data.UpdateManager
 import com.eslainter.bluva.editor.AnimationEditor
 import com.eslainter.bluva.ui.ProjectHome
 import com.eslainter.bluva.ui.CharacterLibraryScreen
@@ -69,7 +71,62 @@ fun BluvaApp() {
     LaunchedEffect(Unit) { preferences.edit().putBoolean("desktop_mode", true).apply() }
     var appearanceMode by remember { mutableStateOf(preferences.getString("appearance_mode", "Oscuro") ?: "Oscuro") }
     var accentName by remember { mutableStateOf(preferences.getString("accent_name", "Azul") ?: "Azul") }
+    var updateChannel by remember { mutableStateOf(preferences.getString("update_channel", "estable") ?: "estable") }
+    var availableUpdate by remember { mutableStateOf<BluvaRelease?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateDownloading by remember { mutableStateOf(false) }
+    var updateError by remember { mutableStateOf<String?>(null) }
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+
+    LaunchedEffect(updateChannel) {
+        updateChecking = true
+        val result = runCatching {
+            withContext(Dispatchers.IO) { UpdateManager.findUpdate(context, updateChannel) }
+        }
+        result.onSuccess { release ->
+            availableUpdate = release
+            if (release != null) showUpdateDialog = true
+        }
+        updateChecking = false
+    }
+
+    fun checkForUpdates() {
+        scope.launch {
+            updateChecking = true
+            updateError = null
+            val result = runCatching {
+                withContext(Dispatchers.IO) { UpdateManager.findUpdate(context, updateChannel) }
+            }
+            result.onSuccess { release ->
+                availableUpdate = release
+                if (release != null) showUpdateDialog = true
+                else Toast.makeText(context, "Bluva ya está actualizada", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "No se pudo buscar actualizaciones", Toast.LENGTH_LONG).show()
+            }
+            updateChecking = false
+        }
+    }
+
+    fun installUpdate() {
+        val release = availableUpdate ?: return
+        scope.launch {
+            updateDownloading = true
+            updateError = null
+            val result = runCatching {
+                withContext(Dispatchers.IO) { UpdateManager.downloadAndVerify(context, release) }
+            }
+            updateDownloading = false
+            result.onSuccess { apk ->
+                showUpdateDialog = false
+                runCatching { UpdateManager.install(context, apk) }
+                    .onFailure { Toast.makeText(context, it.message ?: "No se pudo abrir el instalador", Toast.LENGTH_LONG).show() }
+            }.onFailure {
+                updateError = it.message ?: "No se pudo descargar la actualización."
+            }
+        }
+    }
 
     DisposableEffect(active != null, activity) {
         val window = activity?.window
@@ -307,7 +364,13 @@ fun BluvaApp() {
                     onAccentName = {
                         accentName = it
                         preferences.edit().putString("accent_name", it).apply()
-                    }
+                    },
+                    updateChannel = updateChannel,
+                    onUpdateChannel = {
+                        updateChannel = it
+                        preferences.edit().putString("update_channel", it).apply()
+                    },
+                    onCheckUpdates = { checkForUpdates() }
                 )
             } else {
                 AnimationEditor(
@@ -319,6 +382,38 @@ fun BluvaApp() {
                 )
             }
         }
+    }
+    if (showUpdateDialog && availableUpdate != null) {
+        val release = availableUpdate!!
+        AlertDialog(
+            onDismissRequest = { if (!updateDownloading) showUpdateDialog = false },
+            title = { Text("Actualización disponible") },
+            text = {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    Text("Bluva ${release.version}", style = MaterialTheme.typography.titleMedium)
+                    Text(release.notes, style = MaterialTheme.typography.bodySmall)
+                    if (updateDownloading) {
+                        androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text("Descargando y verificando el archivo…", style = MaterialTheme.typography.bodySmall)
+                    }
+                    updateError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    Text(
+                        "Android solicitará tu autorización para instalar. La actualización solo funcionará si está firmada con la misma clave que esta instalación.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { installUpdate() }, enabled = !updateDownloading) {
+                    Text(if (updateDownloading) "Descargando…" else "Descargar e instalar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUpdateDialog = false }, enabled = !updateDownloading) {
+                    Text("Más tarde")
+                }
+            }
+        )
     }
     if (showProjectImportDialog) {
         AlertDialog(
