@@ -171,7 +171,13 @@ fun AnimationEditor(
             val drawings = layer.strokesByFrame.toMutableList()
             while (drawings.size < frames.size) drawings.add(emptyList())
             if (drawings.size > frames.size) drawings.subList(frames.size, drawings.size).clear()
-            layer.copy(strokesByFrame = drawings)
+            layer.copy(
+                strokesByFrame = drawings,
+                imagePathsByFrame = layer.imagePathsByFrame.toMutableList().apply {
+                    while (size < frames.size) add(null)
+                    if (size > frames.size) subList(frames.size, size).clear()
+                }
+            )
         }
     }
     val currentLayer = safeLayers.firstOrNull { it.id == selectedLayerId } ?: safeLayers.first()
@@ -533,7 +539,8 @@ fun AnimationEditor(
                             { publishProject(liveProject.copy(onionSkin = it)) },
                             { publishProject(liveProject.copy(onionPrevious = it.coerceIn(0, 4))) },
                             { publishProject(liveProject.copy(onionNext = it.coerceIn(0, 4))) },
-                            { publishProject(liveProject.copy(onionOpacity = it.coerceIn(0.05f, 0.8f))) }
+                            { publishProject(liveProject.copy(onionOpacity = it.coerceIn(0.05f, 0.8f))) },
+                            { showCharacterPicker = true }
                         )
                 }
             }
