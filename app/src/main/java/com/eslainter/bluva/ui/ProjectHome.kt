@@ -33,7 +33,10 @@ fun ProjectHome(
     appearanceMode: String,
     onAppearanceMode: (String) -> Unit,
     accentName: String,
-    onAccentName: (String) -> Unit
+    onAccentName: (String) -> Unit,
+    updateChannel: String,
+    onUpdateChannel: (String) -> Unit,
+    onCheckUpdates: () -> Unit
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -86,7 +89,7 @@ fun ProjectHome(
                     Spacer(Modifier.height(3.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                Text("0.1.0", color = textMain, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("0.1.1", color = textMain, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("2D workspace", color = Color.Gray, fontSize = 8.sp)
             }
 
@@ -140,6 +143,32 @@ fun ProjectHome(
                             }
                             Switch(checked = true, onCheckedChange = null)
                         }
+                        Divider(color = panel2)
+                        Text("Actualizaciones", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Canal de versiones", color = textMain, fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = updateChannel == "estable",
+                                onClick = { onUpdateChannel("estable") },
+                                label = { Text("Estable", fontSize = 10.sp) }
+                            )
+                            FilterChip(
+                                selected = updateChannel == "beta",
+                                onClick = { onUpdateChannel("beta") },
+                                label = { Text("Beta", fontSize = 10.sp) }
+                            )
+                        }
+                        Button(
+                            onClick = onCheckUpdates,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Buscar actualizaciones", color = Color(0xFF101923), fontSize = 10.sp)
+                        }
+                        Text(
+                            "Bluva revisa las publicaciones de GitHub. Antes de instalar, Android siempre pedirá confirmación. Las versiones deben estar firmadas con la misma clave que la app instalada.",
+                            color = Color.Gray, fontSize = 9.sp
+                        )
                         Divider(color = panel2)
                         Text("Apariencia", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text("Tema de la interfaz", color = textMain, fontSize = 11.sp)
