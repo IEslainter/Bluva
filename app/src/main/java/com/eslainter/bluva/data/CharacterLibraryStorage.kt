@@ -127,7 +127,7 @@ object CharacterLibraryStorage {
     }
 
     @Synchronized
-    fun importAsset(context: Context, characterId: String, folderPath: String, uri: Uri): Pair<CharacterLibrarySnapshot, CharacterAsset> {
+    fun importAsset(context: Context, characterId: String, folderPath: String, uri: Uri, duplicateMode: String = "skip"): Pair<CharacterLibrarySnapshot, CharacterAsset?> {
         val current = load(context)
         require(current.characters.any { it.id == characterId }) { "Personaje no encontrado" }
         val displayName = runCatching {
@@ -157,17 +157,19 @@ object CharacterLibraryStorage {
         } ?: throw IOException("No se pudo abrir el archivo seleccionado")
         val hash = digest.digest().joinToString("") { "%02x".format(it) }
         val duplicate = current.assets.firstOrNull { it.characterId == characterId && it.sha256 == hash }
-        if (duplicate != null) { temp.delete(); throw IOException("DUPLICATE:${duplicate.id}") }
-        val id = UUID.randomUUID().toString()
+        if (duplicate != null && duplicateMode == "skip") { temp.delete(); return current to null }
+        val id = if (duplicate != null && duplicateMode == "replace") duplicate.id else UUID.randomUUID().toString()
         val safeName = safeSegment(displayName).ifBlank { "dibujo.$extension" }
-        val destination = File(targetDir, "$id.$extension")
+        val destination = if (duplicate != null && duplicateMode == "replace") File(duplicate.localPath) else File(targetDir, "$id.$extension")
+        if (destination.exists() && duplicateMode == "replace") destination.delete()
         if (!temp.renameTo(destination)) { temp.delete(); throw IOException("No se pudo guardar el archivo importado") }
         val mime = context.contentResolver.getType(uri) ?: when (extension) {
             "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "svg" -> "image/svg+xml"
             "psd" -> "image/vnd.adobe.photoshop"; else -> "application/octet-stream"
         }
         val asset = CharacterAsset(id, characterId, safeName.substringBeforeLast('.', safeName), folderPath.trim('/'), displayName, mime, destination.absolutePath, hash)
-        val updated = current.copy(assets = current.assets + asset).also { save(context, it) }
+        val updatedAssets = if (duplicate != null && duplicateMode == "replace") current.assets.map { if (it.id == duplicate.id) asset else it } else current.assets + asset
+        val updated = current.copy(assets = updatedAssets).also { save(context, it) }
         return updated to asset
     }
 
