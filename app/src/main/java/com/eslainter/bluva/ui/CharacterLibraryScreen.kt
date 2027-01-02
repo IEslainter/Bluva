@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.eslainter.bluva.data.*
+import java.util.UUID
 
 @Composable
 fun CharacterLibraryScreen(
@@ -142,7 +143,10 @@ fun CharacterLibraryScreen(
             title = { Text("Nuevo personaje") },
             text = { OutlinedTextField(value = name, onValueChange = { name = it.take(80) }, label = { Text("Nombre") }, singleLine = true) },
             confirmButton = { TextButton(onClick = {
-                runCatching { CharacterLibraryStorage.createCharacterFromSnapshot(snapshot, name) }.onSuccess(onSnapshotChange)
+                runCatching {
+                    require(snapshot.characters.none { it.name.equals(name.trim(), true) }) { "Ese personaje ya existe" }
+                    snapshot.copy(characters = snapshot.characters + LibraryCharacter(UUID.randomUUID().toString(), name.trim()))
+                }.onSuccess(onSnapshotChange)
                 showNewCharacter = false
             }, enabled = name.isNotBlank()) { Text("Crear") } },
             dismissButton = { TextButton(onClick = { showNewCharacter = false }) { Text("Cancelar") } }
@@ -154,7 +158,13 @@ fun CharacterLibraryScreen(
             title = { Text("Nueva carpeta") },
             text = { OutlinedTextField(value = name, onValueChange = { name = it.take(80) }, label = { Text("Nombre") }, singleLine = true) },
             confirmButton = { TextButton(onClick = {
-                runCatching { CharacterLibraryStorage.createFolderFromSnapshot(snapshot, character.id, folderPath, name) }.onSuccess(onSnapshotChange)
+                runCatching {
+                    val segment = name.trim().replace(Regex("[/\\\\\\u0000-\\u001F]"), "_").take(80)
+                    val path = listOf(folderPath.trim('/'), segment).filter { it.isNotBlank() }.joinToString("/")
+                    val existing = snapshot.folders[character.id].orEmpty()
+                    require(existing.none { it.equals(path, true) }) { "Esa carpeta ya existe" }
+                    snapshot.copy(folders = snapshot.folders + (character.id to (existing + path)))
+                }.onSuccess(onSnapshotChange)
                 showNewFolder = false
             }, enabled = name.isNotBlank()) { Text("Crear") } },
             dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text("Cancelar") } }
