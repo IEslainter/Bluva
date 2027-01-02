@@ -82,7 +82,7 @@ object ProjectStorage {
             put("onionPrevious", project.onionPrevious.coerceIn(0, 4))
             put("onionNext", project.onionNext.coerceIn(0, 4))
             put("onionOpacity", project.onionOpacity.coerceIn(0.05f, 0.8f))
-            put("cameraZoom", project.cameraZoom.coerceIn(0.25f, 4f))
+            put("cameraZoom", project.cameraZoom.coerceIn(0.5f, 2.5f))
             put("cameraOffsetX", project.cameraOffsetX.coerceIn(-2000f, 2000f))
             put("cameraOffsetY", project.cameraOffsetY.coerceIn(-2000f, 2000f))
             put("playbackMode", project.playbackMode)
@@ -293,7 +293,7 @@ object ProjectStorage {
                         onionPrevious = json.optInt("onionPrevious", 1).coerceIn(0, 4),
                         onionNext = json.optInt("onionNext", 1).coerceIn(0, 4),
                         onionOpacity = json.optDouble("onionOpacity", 0.28).toFloat().coerceIn(0.05f, 0.8f),
-                        cameraZoom = json.optDouble("cameraZoom", 1.0).toFloat().coerceIn(0.25f, 4f),
+                        cameraZoom = json.optDouble("cameraZoom", 1.0).toFloat().coerceIn(0.5f, 2.5f),
                         cameraOffsetX = json.optDouble("cameraOffsetX", 0.0).toFloat().coerceIn(-2000f, 2000f),
                         cameraOffsetY = json.optDouble("cameraOffsetY", 0.0).toFloat().coerceIn(-2000f, 2000f),
                         playbackMode = json.optString("playbackMode", "LOOP")
