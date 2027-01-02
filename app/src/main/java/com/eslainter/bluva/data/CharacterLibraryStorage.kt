@@ -19,7 +19,8 @@ data class CharacterAsset(
     val mimeType: String,
     val localPath: String,
     val sha256: String,
-    val importedAt: Long = System.currentTimeMillis()
+    val importedAt: Long = System.currentTimeMillis(),
+    val strokes: List<DrawingStroke> = emptyList()
 )
 
 data class LibraryCharacter(
@@ -36,6 +37,37 @@ data class CharacterLibrarySnapshot(
 
 /** Global character and drawing-file library. Files live outside individual projects. */
 object CharacterLibraryStorage {
+    private fun strokesToJson(strokes: List<DrawingStroke>) = JSONArray().apply {
+        strokes.forEach { stroke -> put(JSONObject().apply {
+            put("color", stroke.color); put("width", stroke.width); put("isEraser", stroke.isEraser)
+            put("normalized", stroke.normalized); put("shape", stroke.shape); put("brushPreset", stroke.brushPreset)
+            put("points", JSONArray().apply { stroke.points.forEach { put(JSONObject().put("x", it.x).put("y", it.y)) } })
+        }) }
+    }
+
+    private fun jsonToStrokes(array: JSONArray?): List<DrawingStroke> = buildList {
+        if (array == null) return@buildList
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val points = item.optJSONArray("points") ?: JSONArray()
+            add(DrawingStroke(
+                points = buildList { for (j in 0 until points.length()) { val point = points.optJSONObject(j) ?: continue; add(DrawingPoint(point.optDouble("x").toFloat(), point.optDouble("y").toFloat())) } },
+                color = item.optInt("color", 0xFF2585D1.toInt()),
+                width = item.optDouble("width", 5.0).toFloat().coerceIn(0.25f, 160f),
+                isEraser = item.optBoolean("isEraser", false),
+                normalized = item.optBoolean("normalized", false),
+                shape = item.optString("shape", "path"),
+                brushPreset = item.optString("brushPreset", "Lápiz")
+            ))
+        }
+    }
+
+    fun displayName(context: Context, uri: Uri): String = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    }.getOrNull() ?: "archivo"
+
     private const val MAX_ASSET_BYTES = 128L * 1024L * 1024L
     private val supported = setOf("png", "jpg", "jpeg", "psd", "svg", "bluva")
 
@@ -69,7 +101,8 @@ object CharacterLibraryStorage {
                             name = item.optString("name"), folderPath = item.optString("folderPath"),
                             originalName = item.optString("originalName"), mimeType = item.optString("mimeType"),
                             localPath = path, sha256 = item.optString("sha256"),
-                            importedAt = item.optLong("importedAt", System.currentTimeMillis())
+                            importedAt = item.optLong("importedAt", System.currentTimeMillis()),
+                            strokes = jsonToStrokes(item.optJSONArray("strokes"))
                         ))
                     }
                 },
@@ -94,7 +127,7 @@ object CharacterLibraryStorage {
                 put("id", a.id); put("characterId", a.characterId); put("name", a.name)
                 put("folderPath", a.folderPath); put("originalName", a.originalName)
                 put("mimeType", a.mimeType); put("localPath", a.localPath)
-                put("sha256", a.sha256); put("importedAt", a.importedAt)
+                put("sha256", a.sha256); put("importedAt", a.importedAt); put("strokes", strokesToJson(a.strokes))
             }) } })
             put("folders", JSONObject().apply { snapshot.folders.forEach { (key, values) -> put(key, JSONArray(values)) } })
         }
@@ -130,11 +163,7 @@ object CharacterLibraryStorage {
     fun importAsset(context: Context, characterId: String, folderPath: String, uri: Uri, duplicateMode: String = "skip"): Pair<CharacterLibrarySnapshot, CharacterAsset?> {
         val current = load(context)
         require(current.characters.any { it.id == characterId }) { "Personaje no encontrado" }
-        val displayName = runCatching {
-            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                if (it.moveToFirst()) it.getString(0) else null
-            }
-        }.getOrNull() ?: "dibujo"
+        val displayName = displayName(context, uri)
         val extension = displayName.substringAfterLast('.', "").lowercase()
         require(extension in supported) { "Formato no admitido. Usa PNG, JPG, PSD, SVG o BLUVA." }
         val targetDir = File(root(context), "assets/$characterId").apply { mkdirs() }
