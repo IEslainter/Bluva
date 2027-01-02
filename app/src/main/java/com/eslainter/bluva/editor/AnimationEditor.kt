@@ -296,10 +296,19 @@ fun AnimationEditor(
                 add(insertAt, if (duplicate) currentImage else null)
             })
         }
+        val shiftedCues = liveProject.lipSyncCues.mapKeys { (index, _) ->
+            if (index >= insertAt) index + 1 else index
+        }.toMutableMap()
+        if (duplicate) {
+            liveProject.lipSyncCues[frameIndex]?.let { shiftedCues[insertAt] = it }
+        }
         publishProject(liveProject.copy(
             frames = newFrames,
             layers = newLayers,
-            lipSyncCues = liveProject.lipSyncCues.mapKeys { (index, _) -> if (index >= insertAt) index + 1 else index }
+            lipSyncCues = shiftedCues,
+            playbackStartFrame = if (liveProject.playbackStartFrame >= insertAt) {
+                liveProject.playbackStartFrame + 1
+            } else liveProject.playbackStartFrame
         ))
         selectedFrame = insertAt
     }
@@ -313,16 +322,23 @@ fun AnimationEditor(
                 if (frameIndex in indices) removeAt(frameIndex)
             }, imagePathsByFrame = layer.imagePathsByFrame.toMutableList().apply { if (frameIndex in indices) removeAt(frameIndex) })
         }
+        val shiftedCues = liveProject.lipSyncCues.mapNotNull { (index, cue) ->
+            when {
+                index == frameIndex -> null
+                index > frameIndex -> (index - 1) to cue
+                else -> index to cue
+            }
+        }.toMap()
+        val adjustedPlaybackStart = when {
+            liveProject.playbackStartFrame > frameIndex -> liveProject.playbackStartFrame - 1
+            liveProject.playbackStartFrame == frameIndex -> frameIndex.coerceAtMost(newFrames.lastIndex)
+            else -> liveProject.playbackStartFrame
+        }
         publishProject(liveProject.copy(
             frames = newFrames,
             layers = newLayers,
-            lipSyncCues = liveProject.lipSyncCues.mapNotNull { (index, cue) ->
-                when {
-                    index == frameIndex -> null
-                    index > frameIndex -> (index - 1) to cue
-                    else -> index to cue
-                }
-            }.toMap()
+            lipSyncCues = shiftedCues,
+            playbackStartFrame = adjustedPlaybackStart
         ))
         selectedFrame = frameIndex.coerceAtMost(newFrames.lastIndex)
     }
