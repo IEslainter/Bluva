@@ -56,6 +56,7 @@ jobs:
             echo "::error::Invalid release tag. Use semantic versions such as v0.1.2."
             exit 1
           fi
+          export BLUVA_VERSION_NAME="$VERSION"
           export BLUVA_VERSION_CODE="$VERSION_CODE"
           gradle testReleaseUnitTest assembleRelease --stacktrace --console=plain
           mkdir -p release
