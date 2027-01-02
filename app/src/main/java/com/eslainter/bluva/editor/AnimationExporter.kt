@@ -15,6 +15,7 @@ import com.eslainter.bluva.data.DrawingStroke
 import java.io.IOException
 import kotlin.math.ceil
 import kotlin.math.sqrt
+import kotlin.random.Random
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -179,7 +180,53 @@ object AnimationExporter {
                 val last = points.last()
                 canvas.drawOval(minOf(first.x, last.x), minOf(first.y, last.y), maxOf(first.x, last.x), maxOf(first.y, last.y), paint)
             }
-            else -> canvas.drawPath(path, paint)
+            else -> {
+                if (stroke.brushPreset == "Grafito" && !stroke.isEraser) {
+                    val pencilPaint = Paint(paint).apply { alpha = (alpha * 0.78f).toInt() }
+                    canvas.drawPath(path, pencilPaint)
+                    val grain = Random(stroke.points.hashCode() xor stroke.color)
+                    val fleckPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+                    points.zipWithNext().forEach { (from, to) ->
+                        val dx = to.x - from.x
+                        val dy = to.y - from.y
+                        val distance = sqrt(dx * dx + dy * dy)
+                        val steps = (distance / maxOf(paint.strokeWidth * 0.55f, 1.8f)).toInt().coerceIn(1, 1200)
+                        val tangentX = if (distance > 0.001f) dx / distance else 1f
+                        val tangentY = if (distance > 0.001f) dy / distance else 0f
+                        val normalX = -tangentY
+                        val normalY = tangentX
+                        for (step in 0..steps) {
+                            val t = step.toFloat() / steps
+                            val centerX = from.x + dx * t
+                            val centerY = from.y + dy * t
+                            repeat(2) { particle ->
+                                val along = (grain.nextFloat() - 0.5f) * paint.strokeWidth * 0.7f
+                                val across = (grain.nextFloat() - 0.5f) * paint.strokeWidth * 0.9f
+                                val x = centerX + tangentX * along + normalX * across
+                                val y = centerY + tangentY * along + normalY * across
+                                val radius = (paint.strokeWidth * (0.025f + grain.nextFloat() * 0.075f)).coerceAtLeast(0.22f)
+                                if ((step + particle) % 3 == 0) {
+                                    fleckPaint.color = android.graphics.Color.argb(
+                                        (50 + grain.nextFloat() * 56).toInt(),
+                                        255, 255, 255
+                                    )
+                                } else {
+                                    val alpha = (android.graphics.Color.alpha(stroke.color) * (0.10f + grain.nextFloat() * 0.22f)).toInt().coerceIn(0, 255)
+                                    fleckPaint.color = android.graphics.Color.argb(
+                                        alpha,
+                                        android.graphics.Color.red(stroke.color),
+                                        android.graphics.Color.green(stroke.color),
+                                        android.graphics.Color.blue(stroke.color)
+                                    )
+                                }
+                                canvas.drawCircle(x, y, radius, fleckPaint)
+                            }
+                        }
+                    }
+                } else {
+                    canvas.drawPath(path, paint)
+                }
+            }
         }
     }
 }
