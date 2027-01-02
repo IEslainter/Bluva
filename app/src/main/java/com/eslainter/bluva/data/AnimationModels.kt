@@ -29,7 +29,8 @@ data class AnimationLayer(
     // 0 = foreground, 100 = background. Used by the multiplane preview.
     val depth: Float = 0f,
     // One cel drawing per timeline frame. Empty list means a blank cel.
-    val strokesByFrame: List<List<DrawingStroke>> = emptyList()
+    val strokesByFrame: List<List<DrawingStroke>> = emptyList(),
+    val imagePathsByFrame: List<String?> = emptyList()
 )
 
 data class AudioClip(
