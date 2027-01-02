@@ -321,14 +321,14 @@ fun BluvaApp() {
     }
     if (showProjectImportDialog) {
         AlertDialog(
-            onDismissRequest = { resolveProjectImport(false) },
+            onDismissRequest = { pendingProjectUri = null; assetImportTarget = null; showProjectImportDialog = false },
             title = { Text("Importar proyecto BLUVA") },
             text = { Text("¿Qué quieres guardar en la carpeta seleccionada?") },
             confirmButton = { TextButton(onClick = { resolveProjectImport(false) }) { Text("Proyecto completo") } },
             dismissButton = {
                 Column {
                     TextButton(onClick = { resolveProjectImport(true) }) { Text("Extraer dibujos") }
-                    TextButton(onClick = { resolveProjectImport(false) }) { Text("Cancelar") }
+                    TextButton(onClick = { pendingProjectUri = null; assetImportTarget = null; showProjectImportDialog = false }) { Text("Cancelar") }
                 }
             }
         )
