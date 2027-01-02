@@ -1,0 +1,8 @@
+{
+  "versionName": "0.1.3-ci.455",
+  "versionCode": 1030455,
+  "channel": "estable",
+  "apkUrl": "https://raw.githubusercontent.com/IEslainter/Bluva/bluva-updates/releases/Bluva-0.1.3-ci.455.apk",
+  "sha256": "a2e04362a32df728d82057e600b22d3bce4d3ea7c2595994ee9da324c2527faf",
+  "notes": "Actualización automática de Bluva. Compilación 455."
+}

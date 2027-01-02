@@ -1,0 +1,219 @@
+name: Bluva - Build and Diagnostics
+
+on:
+  push:
+    branches: [main, 'redesign/**', 'feature/**']
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - '.gitignore'
+  workflow_dispatch:
+
+concurrency:
+  group: bluva-update-publication
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Collect project information
+        run: |
+          mkdir -p diagnostics
+          {
+            echo "BLUVA PROJECT DIAGNOSTICS"
+            echo "Date: $(date -u)"
+            echo ""
+            echo "===== JAVA ====="
+            java -version 2>&1
+            echo ""
+            echo "===== GRADLE ====="
+            gradle --version
+            echo ""
+            echo "===== PROJECT FILES ====="
+            find . -maxdepth 9 -type f ! -path './.git/*' ! -path './.gradle/*' | sort
+            echo ""
+            echo "===== SETTINGS.GRADLE.KTS ====="
+            cat settings.gradle.kts 2>&1 || true
+            echo ""
+            echo "===== ROOT BUILD.GRADLE.KTS ====="
+            cat build.gradle.kts 2>&1 || true
+            echo ""
+            echo "===== GRADLE.PROPERTIES ====="
+            cat gradle.properties 2>&1 || true
+            echo ""
+            echo "===== APP BUILD.GRADLE.KTS ====="
+            cat app/build.gradle.kts 2>&1 || true
+            echo ""
+            echo "===== ANDROID MANIFEST ====="
+            cat app/src/main/AndroidManifest.xml 2>&1 || true
+            echo ""
+            echo "===== MAIN ACTIVITY ====="
+            cat app/src/main/java/com/eslainter/bluva/MainActivity.kt 2>&1 || true
+          } > diagnostics/BLUVA-DIAGNOSTICO.txt
+
+      - name: Build Bluva
+        id: build
+        continue-on-error: true
+        shell: bash
+        env:
+          BLUVA_KEYSTORE_BASE64: ${{ secrets.BLUVA_KEYSTORE_BASE64 }}
+          BLUVA_KEYSTORE_PASSWORD: ${{ secrets.BLUVA_KEYSTORE_PASSWORD }}
+          BLUVA_KEY_ALIAS: ${{ secrets.BLUVA_KEY_ALIAS }}
+          BLUVA_KEY_PASSWORD: ${{ secrets.BLUVA_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          if [ -z "$BLUVA_KEYSTORE_BASE64" ] || [ -z "$BLUVA_KEYSTORE_PASSWORD" ] || [ -z "$BLUVA_KEY_ALIAS" ] || [ -z "$BLUVA_KEY_PASSWORD" ]; then
+            echo "::error::Persistent signing is incomplete. Refusing to publish an APK signed with a temporary key."
+            exit 1
+          fi
+          VERSION_CODE=$((1030000 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="0.1.3-ci.${GITHUB_RUN_NUMBER}"
+          export BLUVA_VERSION_CODE="$VERSION_CODE"
+          export BLUVA_VERSION_NAME="$VERSION_NAME"
+          echo "BLUVA_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "BLUVA_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          gradle testDebugUnitTest assembleDebug --stacktrace --info --warning-mode all --console=plain 2>&1 | tee diagnostics/build-log.txt
+
+      - name: Add build result to report
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "===== BUILD RESULT ====="
+            echo "Outcome: ${{ steps.build.outcome }}"
+            echo ""
+            echo "===== IMPORTANT ERRORS ====="
+            grep -i -E -C 5 "FAILURE:|What went wrong:|Caused by:|was not found|Could not resolve|Compilation error|e:" diagnostics/build-log.txt || true
+          } >> diagnostics/BLUVA-DIAGNOSTICO.txt
+
+      - name: Verify APK
+        id: verify
+        if: always()
+        run: |
+          if [ "${{ steps.build.outcome }}" != "success" ]; then
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "Build did not succeed; skipping APK verification."
+            exit 1
+          fi
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if [ -s "$APK" ]; then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+            echo "APK successfully generated."
+          else
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "APK missing or empty."
+            exit 1
+          fi
+
+      - name: Upload APK artifact
+        if: steps.verify.outputs.valid == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bluva-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      - name: Publish APK to bluva-updates branch
+        if: steps.verify.outputs.valid == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK_SOURCE="$GITHUB_WORKSPACE/app/build/outputs/apk/debug/app-debug.apk"
+          VERSION_NAME="$BLUVA_VERSION_NAME"
+          VERSION_CODE="$BLUVA_VERSION_CODE"
+          mkdir -p "$RUNNER_TEMP/bluva-publish"
+          cp "$APK_SOURCE" "$RUNNER_TEMP/bluva-publish/app.apk"
+          APK_NAME="Bluva-${VERSION_NAME}.apk"
+          APK_SHA256="$(sha256sum "$RUNNER_TEMP/bluva-publish/app.apk" | awk '{print $1}')"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin bluva-updates
+
+          INITIALIZE_BRANCH=false
+          if git cat-file -e origin/bluva-updates:version.json 2>/dev/null; then
+            git checkout -B updates-publish origin/bluva-updates
+          else
+            INITIALIZE_BRANCH=true
+            git checkout --orphan updates-publish
+            find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          fi
+
+          mkdir -p releases
+          cp "$RUNNER_TEMP/bluva-publish/app.apk" "releases/$APK_NAME"
+          CURRENT_CODE=0
+          if [ -f version.json ]; then
+            CURRENT_CODE="$(python3 -c 'import json; print(int(json.load(open("version.json")).get("versionCode", 0)))')"
+          fi
+          if [ "$VERSION_CODE" -gt "$CURRENT_CODE" ]; then
+            cat > version.json <<EOF
+          {
+            "versionName": "$VERSION_NAME",
+            "versionCode": $VERSION_CODE,
+            "channel": "estable",
+            "apkUrl": "https://raw.githubusercontent.com/IEslainter/Bluva/bluva-updates/releases/$APK_NAME",
+            "sha256": "$APK_SHA256",
+            "notes": "Actualización automática de Bluva. Compilación $GITHUB_RUN_NUMBER."
+          }
+          EOF
+          else
+            echo "A newer APK is already published; preserving current version.json."
+          fi
+
+          git add releases/"$APK_NAME" version.json
+          git commit -m "Publish Bluva $VERSION_NAME"
+          if [ "$INITIALIZE_BRANCH" = true ]; then
+            git push --force-with-lease origin HEAD:bluva-updates
+          else
+            git push origin HEAD:bluva-updates
+          fi
+
+      - name: Final diagnostic report
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "===== APK STATUS ====="
+            echo "APK: ${{ steps.verify.outputs.valid }}"
+            echo ""
+            echo "===== END OF REPORT ====="
+          } >> diagnostics/BLUVA-DIAGNOSTICO.txt
+
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLUVA-DIAGNOSTICO
+          path: diagnostics/
+          retention-days: 14
+
+      - name: Final status
+        if: always()
+        env:
+          BUILD_RESULT: ${{ steps.build.outcome }}
+          APK_RESULT: ${{ steps.verify.outputs.valid }}
+        run: |
+          if [ "$BUILD_RESULT" != "success" ] || [ "$APK_RESULT" != "true" ]; then
+            exit 1
+          fi
