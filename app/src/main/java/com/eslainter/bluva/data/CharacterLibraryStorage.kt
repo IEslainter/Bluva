@@ -219,10 +219,10 @@ object CharacterLibraryStorage {
             }
             output.toByteArray()
         } ?: throw IOException("No se pudo abrir el proyecto")
-        val root = JSONObject(String(bytes, Charsets.UTF_8))
-        require(root.optString("format") == "BLUVA" && root.optInt("fileVersion", -1) == 1) { "El archivo no es un proyecto BLUVA compatible" }
-        val layers = root.optJSONArray("layers") ?: JSONArray()
-        val projectName = root.optString("name", "Proyecto")
+        val projectJson = JSONObject(String(bytes, Charsets.UTF_8))
+        require(projectJson.optString("format") == "BLUVA" && projectJson.optInt("fileVersion", -1) == 1) { "El archivo no es un proyecto BLUVA compatible" }
+        val layers = projectJson.optJSONArray("layers") ?: JSONArray()
+        val projectName = projectJson.optString("name", "Proyecto")
         val directory = File(root(context), "assets/$characterId/drawings").apply { mkdirs() }
         val added = mutableListOf<CharacterAsset>()
         for (i in 0 until layers.length()) {
