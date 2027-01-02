@@ -61,6 +61,8 @@ fun BluvaApp() {
     var assetImportTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingDuplicateUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var showDuplicateDialog by remember { mutableStateOf(false) }
+    var pendingProjectUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var showProjectImportDialog by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<AnimationProject?>(null) }
     val preferences = remember { context.getSharedPreferences("bluva_preferences", android.content.Context.MODE_PRIVATE) }
     var desktopMode by remember { mutableStateOf(preferences.getBoolean("desktop_mode", false)) }
@@ -132,22 +134,50 @@ fun BluvaApp() {
     ) { uri ->
         val target = assetImportTarget
         if (uri != null && target != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                CharacterLibraryStorage.importAsset(context, target.first, target.second, uri)
-            }.onSuccess { (updated, asset) ->
-                if (asset == null) {
-                    pendingDuplicateUri = uri
-                    showDuplicateDialog = true
-                } else {
-                    characterLibrary = updated
-                    Toast.makeText(context, "Archivo agregado a la biblioteca global", Toast.LENGTH_SHORT).show()
-                }
-            }.onFailure {
-                Toast.makeText(context, it.message ?: "No se pudo importar el archivo", Toast.LENGTH_LONG).show()
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            if (CharacterLibraryStorage.displayName(context, uri).endsWith(".bluva", true)) {
+                pendingProjectUri = uri
+                showProjectImportDialog = true
+            } else {
+                runCatching { CharacterLibraryStorage.importAsset(context, target.first, target.second, uri) }
+                    .onSuccess { (updated, asset) ->
+                        if (asset == null) {
+                            pendingDuplicateUri = uri
+                            showDuplicateDialog = true
+                        } else {
+                            characterLibrary = updated
+                            Toast.makeText(context, "Archivo agregado a la biblioteca global", Toast.LENGTH_SHORT).show()
+                        }
+                    }.onFailure {
+                        Toast.makeText(context, it.message ?: "No se pudo importar el archivo", Toast.LENGTH_LONG).show()
+                    }
+                if (pendingDuplicateUri == null) assetImportTarget = null
             }
         }
-        if (pendingDuplicateUri == null) assetImportTarget = null
+    }
+
+    fun resolveProjectImport(extractDrawings: Boolean) {
+        val uri = pendingProjectUri ?: return
+        val target = assetImportTarget
+        if (target != null) {
+            runCatching {
+                if (extractDrawings) {
+                    val (updated, count) = CharacterLibraryStorage.extractProjectDrawings(context, target.first, target.second, uri)
+                    updated to count
+                } else {
+                    val (updated, asset) = CharacterLibraryStorage.importAsset(context, target.first, target.second, uri, "duplicate")
+                    updated to if (asset != null) 1 else 0
+                }
+            }.onSuccess { (updated, count) ->
+                characterLibrary = updated
+                Toast.makeText(context, if (extractDrawings) "$count dibujos extraídos" else "Proyecto guardado en la biblioteca", Toast.LENGTH_LONG).show()
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "No se pudo importar el proyecto", Toast.LENGTH_LONG).show()
+            }
+        }
+        pendingProjectUri = null
+        assetImportTarget = null
+        showProjectImportDialog = false
     }
 
     fun resolveDuplicate(mode: String) {
@@ -289,6 +319,21 @@ fun BluvaApp() {
             }
         }
     }
+    if (showProjectImportDialog) {
+        AlertDialog(
+            onDismissRequest = { resolveProjectImport(false) },
+            title = { Text("Importar proyecto BLUVA") },
+            text = { Text("¿Qué quieres guardar en la carpeta seleccionada?") },
+            confirmButton = { TextButton(onClick = { resolveProjectImport(false) }) { Text("Proyecto completo") } },
+            dismissButton = {
+                Column {
+                    TextButton(onClick = { resolveProjectImport(true) }) { Text("Extraer dibujos") }
+                    TextButton(onClick = { resolveProjectImport(false) }) { Text("Cancelar") }
+                }
+            }
+        )
+    }
+
     if (showDuplicateDialog) {
         AlertDialog(
             onDismissRequest = { resolveDuplicate("skip") },
