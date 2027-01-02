@@ -169,7 +169,7 @@ fun DrawingCanvas(
                                             isEraser = tool == "Borrador",
                                             normalized = true,
                                             shape = strokeShape,
-                                            brushPreset = brushPreset,
+                                            brushPreset = if (tool == "Lápiz") "Grafito" else brushPreset,
                                             widthNormalized = false
                                         )
                                     )
@@ -260,16 +260,56 @@ fun DrawingCanvas(
                             moveTo(start.x, start.y)
                             points.drop(1).forEach { lineTo(it.x, it.y) }
                         }
-                        drawPath(
-                            path,
-                            paint,
-                            style = Stroke(
-                                width = width.coerceAtLeast(0.8f),
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round
-                            ),
-                            blendMode = blend
-                        )
+                        if (stroke.brushPreset == "Grafito" && !stroke.isEraser && tint == null) {
+                            val pencilPaint = paint.copy(alpha = paint.alpha * 0.78f)
+                            drawPath(
+                                path,
+                                pencilPaint,
+                                style = Stroke(
+                                    width = (width * 0.94f).coerceAtLeast(0.8f),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+
+                            // Fine deterministic graphite grain: tiny dark particles and
+                            // lighter pores make the line look like a real pencil mark.
+                            val grain = Random(stroke.points.hashCode() xor stroke.color)
+                            points.zipWithNext().forEach { (from, to) ->
+                                val delta = to - from
+                                val distance = delta.getDistance()
+                                val steps = (distance / maxOf(width * 0.55f, 1.8f)).toInt().coerceIn(1, 1200)
+                                val tangent = if (distance > 0.001f) delta / distance else Offset(1f, 0f)
+                                val normal = Offset(-tangent.y, tangent.x)
+                                for (step in 0..steps) {
+                                    val t = step.toFloat() / steps
+                                    val center = from + delta * t
+                                    repeat(2) { particle ->
+                                        val along = (grain.nextFloat() - 0.5f) * width * 0.7f
+                                        val across = (grain.nextFloat() - 0.5f) * width * 0.9f
+                                        val position = center + tangent * along + normal * across
+                                        val radius = (width * (0.025f + grain.nextFloat() * 0.075f)).coerceAtLeast(0.22f)
+                                        val fleck = if ((step + particle) % 3 == 0) {
+                                            Color.White.copy(alpha = 0.20f + grain.nextFloat() * 0.22f)
+                                        } else {
+                                            paint.copy(alpha = paint.alpha * (0.10f + grain.nextFloat() * 0.22f))
+                                        }
+                                        drawCircle(fleck, radius, position)
+                                    }
+                                }
+                            }
+                        } else {
+                            drawPath(
+                                path,
+                                paint,
+                                style = Stroke(
+                                    width = width.coerceAtLeast(0.8f),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                ),
+                                blendMode = blend
+                            )
+                        }
                     }
                 }
             }
@@ -331,7 +371,7 @@ fun DrawingCanvas(
                             isEraser = tool == "Borrador",
                             normalized = true,
                             shape = previewShape,
-                            brushPreset = brushPreset,
+                            brushPreset = if (tool == "Lápiz") "Grafito" else brushPreset,
                             widthNormalized = false
                         )
                     )
