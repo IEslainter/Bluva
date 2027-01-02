@@ -82,9 +82,10 @@ fun DrawingCanvas(
                     val drawingLayerId = selectedLayerId
                     val selectedDepth = layers.firstOrNull { it.id == selectedLayerId }?.depth ?: 0f
                     val parallax = 1f - selectedDepth.coerceIn(0f, 100f) / 100f
+                    val depthScale = 1f - selectedDepth.coerceIn(0f, 100f) / 500f
                     val canvasCenter = Offset(size.width / 2f, size.height / 2f)
                     fun toDocumentPoint(position: Offset): DrawingPoint {
-                        val zoom = viewportZoom.coerceAtLeast(0.01f)
+                        val zoom = (viewportZoom * depthScale).coerceAtLeast(0.01f)
                         val localX = (position.x - canvasCenter.x - viewportOffsetX * parallax) / zoom + canvasCenter.x
                         val localY = (position.y - canvasCenter.y - viewportOffsetY * parallax) / zoom + canvasCenter.y
                         return DrawingPoint(
@@ -111,10 +112,18 @@ fun DrawingCanvas(
                                 val span = pressed.map { (it.position - centroid).getDistance() }.average().toFloat().coerceAtLeast(1f)
                                 val oldCentroid = previousCentroid
                                 if (oldCentroid != null && previousSpan > 0f) {
-                                    viewportZoom = (viewportZoom * (span / previousSpan)).coerceIn(0.25f, 8f)
-                                    val pan = centroid - oldCentroid
-                                    viewportOffsetX = (viewportOffsetX + pan.x).coerceIn(-10000f, 10000f)
-                                    viewportOffsetY = (viewportOffsetY + pan.y).coerceIn(-10000f, 10000f)
+                                    val oldZoom = viewportZoom
+                                    val newZoom = (oldZoom * (span / previousSpan)).coerceIn(0.25f, 4f)
+                                    val zoomFactor = newZoom / oldZoom.coerceAtLeast(0.01f)
+                                    viewportOffsetX = (
+                                        centroid.x - canvasCenter.x -
+                                            (oldCentroid.x - canvasCenter.x - viewportOffsetX) * zoomFactor
+                                        ).coerceIn(-2000f, 2000f)
+                                    viewportOffsetY = (
+                                        centroid.y - canvasCenter.y -
+                                            (oldCentroid.y - canvasCenter.y - viewportOffsetY) * zoomFactor
+                                        ).coerceIn(-2000f, 2000f)
+                                    viewportZoom = newZoom
                                     cameraChanged = true
                                 }
                                 previousCentroid = centroid
