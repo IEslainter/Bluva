@@ -12,7 +12,8 @@ data class DrawingStroke(
     val normalized: Boolean = false,
     val shape: String = "path",
     val brushPreset: String = "Lápiz",
-    val widthNormalized: Boolean = true
+    val widthNormalized: Boolean = true,
+    val brushImagePath: String = ""
 )
 
 data class AnimationFrame(
