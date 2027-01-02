@@ -1,6 +1,10 @@
 package com.eslainter.bluva.data
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Picture
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
@@ -9,6 +13,9 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import com.caverock.androidsvg.SVG
 
 data class CharacterAsset(
     val id: String = UUID.randomUUID().toString(),
@@ -253,14 +260,108 @@ object CharacterLibraryStorage {
         return updated to added.size
     }
 
+    private fun renderSvgToPng(source: File, destination: File) {
+        val svg = SVG.getFromFile(source)
+        val naturalWidth = svg.documentWidth.takeIf { it.isFinite() && it > 0f } ?: 1024f
+        val naturalHeight = svg.documentHeight.takeIf { it.isFinite() && it > 0f } ?: 1024f
+        val scale = minOf(1f, 4096f / maxOf(naturalWidth, naturalHeight))
+        val width = (naturalWidth * scale).toInt().coerceIn(1, 4096)
+        val height = (naturalHeight * scale).toInt().coerceIn(1, 4096)
+        val picture: Picture = svg.renderToPicture(width, height)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            Canvas(bitmap).apply {
+                drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+                picture.draw(this)
+            }
+            FileOutputStream(destination).use { output ->
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    throw IOException("No se pudo convertir el SVG a PNG")
+                }
+                output.fd.sync()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /** Reads Photoshop's standard JPEG thumbnail resource (1036) without altering the source PSD. */
+    private fun extractPsdCompositeThumbnail(source: File, destination: File) {
+        val bytes = source.readBytes()
+        require(bytes.size >= 30 && String(bytes, 0, 4, Charsets.US_ASCII) == "8BPS") {
+            "El archivo PSD no tiene una cabecera válida"
+        }
+        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
+        var offset = 26L
+        fun readLength(): Long {
+            require(offset + 4 <= bytes.size) { "PSD incompleto" }
+            val value = buffer.getInt(offset.toInt()).toLong() and 0xffffffffL
+            offset += 4
+            return value
+        }
+        val colorModeLength = readLength()
+        offset += colorModeLength
+        require(offset + 4 <= bytes.size) { "PSD incompleto" }
+        val resourcesLength = readLength()
+        val resourcesEnd = offset + resourcesLength
+        require(resourcesEnd <= bytes.size) { "Recursos PSD incompletos" }
+        var jpeg: ByteArray? = null
+        while (offset + 7 <= resourcesEnd) {
+            val signature = String(bytes, offset.toInt(), 4, Charsets.US_ASCII)
+            if (signature != "8BIM" && signature != "MeSa") break
+            offset += 4
+            val resourceId = buffer.getShort(offset.toInt()).toInt() and 0xffff
+            offset += 2
+            val nameLength = bytes[offset.toInt()].toInt() and 0xff
+            offset += 1 + nameLength
+            if ((1 + nameLength) % 2 != 0) offset += 1
+            require(offset + 4 <= resourcesEnd) { "Recurso PSD incompleto" }
+            val dataLength = readLength()
+            require(offset + dataLength <= resourcesEnd) { "Datos PSD incompletos" }
+            if (resourceId == 1036 && dataLength > 28) {
+                val dataOffset = offset.toInt()
+                val format = buffer.getInt(dataOffset)
+                if (format == 1) {
+                    val compressedLength = buffer.getInt(dataOffset + 20).toLong() and 0xffffffffL
+                    if (compressedLength > 0 && compressedLength <= dataLength - 28) {
+                        jpeg = bytes.copyOfRange(dataOffset + 28, dataOffset + 28 + compressedLength.toInt())
+                    }
+                }
+            }
+            offset += dataLength
+            if (dataLength % 2L != 0L) offset += 1
+        }
+        val image = jpeg?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            ?: throw IOException("Este PSD no contiene una miniatura JPEG compatible. Exporta una copia con vista previa y vuelve a importarla.")
+        try {
+            FileOutputStream(destination).use { output ->
+                if (!image.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    throw IOException("No se pudo convertir la vista compuesta del PSD")
+                }
+                output.fd.sync()
+            }
+        } finally {
+            image.recycle()
+        }
+    }
+
     fun copyAssetToProject(context: Context, asset: CharacterAsset, projectId: String): String {
-        require(asset.mimeType == "image/png" || asset.mimeType == "image/jpeg") { "Este formato todavía no se puede colocar en el lienzo" }
         val source = File(asset.localPath)
         require(source.isFile) { "El archivo original ya no existe" }
         val destinationDir = File(context.filesDir, "bluva_projects/assets/$projectId").apply { mkdirs() }
-        val extension = source.extension.ifBlank { "png" }
-        val destination = File(destinationDir, "${asset.id}.$extension")
-        if (!destination.exists()) source.copyTo(destination, overwrite = true)
+        val extension = source.extension.lowercase()
+        val destination = when (extension) {
+            "png", "jpg", "jpeg" -> File(destinationDir, "${asset.id}.$extension")
+            "svg", "psd" -> File(destinationDir, "${asset.id}.png")
+            else -> throw IOException("Este formato todavía no se puede colocar en el lienzo")
+        }
+        if (!destination.exists()) {
+            when (extension) {
+                "svg" -> renderSvgToPng(source, destination)
+                "psd" -> extractPsdCompositeThumbnail(source, destination)
+                else -> source.copyTo(destination, overwrite = true)
+            }
+        }
         return destination.absolutePath
     }
 
