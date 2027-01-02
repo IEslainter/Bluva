@@ -31,8 +31,8 @@ fun CharacterPickerDialog(
     val character = snapshot.characters.firstOrNull { it.id == characterId }
     val allFolders = snapshot.folders[characterId].orEmpty()
     val prefix = if (folderPath.isBlank()) "" else "$folderPath/"
-    val childFolders = allFolders.filter { it.startsWith(prefix) && !it.removePrefix(prefix).contains("/") }
-        .map { it.removePrefix(prefix) }.filter { it.isNotBlank() }.distinct().sorted()
+    val childFolders = allFolders.filter { it.startsWith(prefix) }
+        .map { it.removePrefix(prefix).substringBefore("/") }.filter { it.isNotBlank() }.distinct().sorted()
     val assets = snapshot.assets.filter { it.characterId == characterId && it.folderPath == folderPath }
 
     AlertDialog(
