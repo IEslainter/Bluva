@@ -610,21 +610,25 @@ fun AnimationEditor(
             snapshot = characterLibrary,
             onInsert = { asset ->
                 runCatching {
-                    val projectPath = CharacterLibraryStorage.copyAssetToProject(context, asset, liveProject.id)
-                    val source = liveProject.layers.ifEmpty { safeLayers }
-                    val updatedLayers = source.map { layer ->
-                        if (layer.id == selectedLayerId) {
-                            val images = layer.imagePathsByFrame.toMutableList()
-                            while (images.size <= frameIndex) images.add(null)
-                            images[frameIndex] = projectPath
-                            layer.copy(imagePathsByFrame = images)
-                        } else layer
+                    if (asset.strokes.isNotEmpty()) {
+                        updateCurrentStrokes(asset.strokes.toList())
+                    } else {
+                        val projectPath = CharacterLibraryStorage.copyAssetToProject(context, asset, liveProject.id)
+                        val source = liveProject.layers.ifEmpty { safeLayers }
+                        val updatedLayers = source.map { layer ->
+                            if (layer.id == selectedLayerId) {
+                                val images = layer.imagePathsByFrame.toMutableList()
+                                while (images.size <= frameIndex) images.add(null)
+                                images[frameIndex] = projectPath
+                                layer.copy(imagePathsByFrame = images)
+                            } else layer
+                        }
+                        publishProject(liveProject.copy(layers = updatedLayers))
                     }
-                    publishProject(liveProject.copy(layers = updatedLayers))
                 }.onSuccess {
                     showCharacterPicker = false
                 }.onFailure {
-                    Toast.makeText(context, it.message ?: "No se pudo insertar el dibujo", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, it.message ?: "Este archivo no se puede insertar como dibujo todavía", Toast.LENGTH_LONG).show()
                 }
             },
             onClose = { showCharacterPicker = false }
