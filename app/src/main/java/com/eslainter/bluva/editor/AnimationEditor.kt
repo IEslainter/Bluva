@@ -32,7 +32,8 @@ fun AnimationEditor(
     onChange: (AnimationProject) -> Unit,
     onBack: () -> Unit,
     desktopMode: Boolean,
-    characterLibrary: CharacterLibrarySnapshot
+    characterLibrary: CharacterLibrarySnapshot,
+    canvasBackground: String
 ) {
     var selectedFrame by remember(project.id) { mutableIntStateOf(0) }
     var selectedLayerId by remember(project.id) {
@@ -423,6 +424,7 @@ fun AnimationEditor(
                         cameraOffsetY = project.cameraOffsetY,
                         canvasWidth = project.canvasWidth,
                         canvasHeight = project.canvasHeight,
+                        backgroundColor = if (canvasBackground == "Negro") androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
                         showGrid = project.showGrid,
                         currentPoints = currentPoints,
                         onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) },
@@ -542,6 +544,7 @@ fun AnimationEditor(
                     cameraOffsetY = project.cameraOffsetY,
                     canvasWidth = project.canvasWidth,
                     canvasHeight = project.canvasHeight,
+                    backgroundColor = if (canvasBackground == "Negro") androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
                     showGrid = project.showGrid,
                     currentPoints = currentPoints,
                     onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) },
