@@ -2,15 +2,19 @@ package com.eslainter.bluva.editor
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.net.Uri
+import com.eslainter.bluva.data.AnimationLayer
 import com.eslainter.bluva.data.AnimationProject
 import com.eslainter.bluva.data.DrawingStroke
 import java.io.IOException
+import kotlin.math.ceil
+import kotlin.math.sqrt
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -22,34 +26,124 @@ object AnimationExporter {
             ZipOutputStream(stream).use { zip ->
                 val width = project.canvasWidth.coerceIn(256, 4096)
                 val height = project.canvasHeight.coerceIn(256, 4096)
-                project.frames.forEachIndexed { index, _ ->
-                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                    try {
-                        val canvas = Canvas(bitmap)
-                        canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                        project.layers.filter { it.visible }.forEach { layer ->
-                            val save = canvas.saveLayerAlpha(
-                                0f, 0f, width.toFloat(), height.toFloat(),
-                                (layer.opacity.coerceIn(0f, 1f) * 255).toInt()
-                            )
-                            layer.strokesByFrame.getOrNull(index).orEmpty().forEach { stroke ->
-                                drawStroke(canvas, stroke, width, height)
+                val layers = exportLayers(project)
+                val imageCache = mutableMapOf<String, Bitmap?>()
+                try {
+                    project.frames.forEachIndexed { index, _ ->
+                        val bitmap = renderFrame(project, layers, index, width, height, imageCache)
+                        try {
+                            zip.putNextEntry(ZipEntry("frame_${(index + 1).toString().padStart(5, '0')}.png"))
+                            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, zip)) {
+                                throw IOException("No se pudo codificar el fotograma ${index + 1}")
                             }
-                            canvas.restoreToCount(save)
+                            zip.closeEntry()
+                        } finally {
+                            bitmap.recycle()
                         }
-                        val entry = ZipEntry("frame_${(index + 1).toString().padStart(5, '0')}.png")
-                        zip.putNextEntry(entry)
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, zip)
-                        zip.closeEntry()
-                    } finally {
-                        bitmap.recycle()
                     }
+                    zip.putNextEntry(ZipEntry("README.txt"))
+                    zip.write(("Bluva PNG sequence\nProject: ${project.name}\nFPS: ${project.fps}\nFrames: ${project.frames.size}\nCanvas: ${width}x${height}\nAudio is not included.").toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+                } finally {
+                    imageCache.values.filterNotNull().forEach { if (!it.isRecycled) it.recycle() }
                 }
-                zip.putNextEntry(ZipEntry("README.txt"))
-                zip.write(("Bluva PNG sequence\nProject: ${project.name}\nFPS: ${project.fps}\nFrames: ${project.frames.size}\nCanvas: ${width}x${height}\nAudio is not included in this image sequence.").toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
             }
         }
+    }
+
+    /** Exports a single transparent PNG sprite sheet, scaling uniformly to stay within 4096 px. */
+    fun exportSpriteSheet(context: Context, project: AnimationProject, destination: Uri) {
+        if (project.frames.isEmpty()) throw IOException("El proyecto no contiene fotogramas")
+        val width = project.canvasWidth.coerceIn(256, 4096)
+        val height = project.canvasHeight.coerceIn(256, 4096)
+        val columns = ceil(sqrt(project.frames.size.toDouble())).toInt().coerceAtLeast(1)
+        val rows = ceil(project.frames.size.toDouble() / columns).toInt().coerceAtLeast(1)
+        val scale = minOf(1f, 4096f / (columns * width), 4096f / (rows * height))
+        val cellWidth = (width * scale).toInt().coerceAtLeast(1)
+        val cellHeight = (height * scale).toInt().coerceAtLeast(1)
+        val sheet = Bitmap.createBitmap(columns * cellWidth, rows * cellHeight, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet)
+        val layers = exportLayers(project)
+        val imageCache = mutableMapOf<String, Bitmap?>()
+        try {
+            project.frames.indices.forEach { index ->
+                val frame = renderFrame(project, layers, index, width, height, imageCache)
+                try {
+                    val left = (index % columns) * cellWidth
+                    val top = (index / columns) * cellHeight
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    canvas.drawBitmap(
+                        frame,
+                        null,
+                        android.graphics.Rect(left, top, left + cellWidth, top + cellHeight),
+                        paint
+                    )
+                } finally {
+                    frame.recycle()
+                }
+            }
+            val output = context.contentResolver.openOutputStream(destination, "w")
+                ?: throw IOException("No se pudo abrir el destino")
+            output.use {
+                if (!sheet.compress(Bitmap.CompressFormat.PNG, 100, it)) {
+                    throw IOException("No se pudo guardar la hoja de sprites")
+                }
+            }
+        } finally {
+            sheet.recycle()
+            imageCache.values.filterNotNull().forEach { if (!it.isRecycled) it.recycle() }
+        }
+    }
+
+    private fun exportLayers(project: AnimationProject): List<AnimationLayer> =
+        project.layers.ifEmpty {
+            listOf(AnimationLayer(
+                id = "legacy_export",
+                name = "Dibujo",
+                strokesByFrame = project.frames.map { it.strokes }
+            ))
+        }
+
+    private fun renderFrame(
+        project: AnimationProject,
+        layers: List<AnimationLayer>,
+        index: Int,
+        width: Int,
+        height: Int,
+        imageCache: MutableMap<String, Bitmap?>
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+        layers.filter { it.visible && it.opacity > 0f }.forEach { layer ->
+            val save = canvas.saveLayerAlpha(
+                0f, 0f, width.toFloat(), height.toFloat(),
+                (layer.opacity.coerceIn(0f, 1f) * 255).toInt()
+            )
+            val imagePath = layer.imagePathsByFrame.getOrNull(index)
+            if (!imagePath.isNullOrBlank()) {
+                val image = imageCache.getOrPut(imagePath) {
+                    BitmapFactory.decodeFile(imagePath)
+                }
+                if (image != null && !image.isRecycled) {
+                    val ratio = minOf(width.toFloat() / image.width, height.toFloat() / image.height)
+                    val targetWidth = (image.width * ratio).toInt().coerceAtLeast(1)
+                    val targetHeight = (image.height * ratio).toInt().coerceAtLeast(1)
+                    val left = (width - targetWidth) / 2
+                    val top = (height - targetHeight) / 2
+                    canvas.drawBitmap(
+                        image, null,
+                        android.graphics.Rect(left, top, left + targetWidth, top + targetHeight),
+                        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    )
+                }
+            }
+            layer.strokesByFrame.getOrNull(index).orEmpty().forEach { stroke ->
+                drawStroke(canvas, stroke, width, height)
+            }
+            canvas.restoreToCount(save)
+        }
+        return bitmap
     }
 
     private fun drawStroke(canvas: Canvas, stroke: DrawingStroke, width: Int, height: Int) {
@@ -79,17 +173,11 @@ object AnimationExporter {
         when (stroke.shape) {
             "rectangle" -> {
                 val last = points.last()
-                canvas.drawRect(
-                    minOf(first.x, last.x), minOf(first.y, last.y),
-                    maxOf(first.x, last.x), maxOf(first.y, last.y), paint
-                )
+                canvas.drawRect(minOf(first.x, last.x), minOf(first.y, last.y), maxOf(first.x, last.x), maxOf(first.y, last.y), paint)
             }
             "ellipse" -> {
                 val last = points.last()
-                canvas.drawOval(
-                    minOf(first.x, last.x), minOf(first.y, last.y),
-                    maxOf(first.x, last.x), maxOf(first.y, last.y), paint
-                )
+                canvas.drawOval(minOf(first.x, last.x), minOf(first.y, last.y), maxOf(first.x, last.x), maxOf(first.y, last.y), paint)
             }
             else -> canvas.drawPath(path, paint)
         }
