@@ -8,6 +8,8 @@ plugins {
 
 val bluvaKeystoreBase64 = System.getenv("BLUVA_KEYSTORE_BASE64")
 val hasPersistentSigning = !bluvaKeystoreBase64.isNullOrBlank()
+val bluvaVersionName = System.getenv("BLUVA_VERSION_NAME") ?: "0.1.1"
+val bluvaVersionCode = System.getenv("BLUVA_VERSION_CODE")?.toIntOrNull() ?: 10
 val bluvaKeystoreFile = layout.buildDirectory.file("signing/bluva-signing.jks").get().asFile
 
 if (hasPersistentSigning) {
@@ -23,8 +25,8 @@ android {
         applicationId = "com.eslainter.bluva"
         minSdk = 23
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.1.1"
+        versionCode = bluvaVersionCode
+        versionName = bluvaVersionName
     }
 
     signingConfigs {
