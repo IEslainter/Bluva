@@ -91,7 +91,7 @@ fun DrawingCanvas(
 
     Box(
         modifier.fillMaxSize()
-            .background(if (backgroundColor == Color.White) Color(0xFF6B7280) else Color(0xFFB8BEC7))
+            .background(backgroundColor)
             .padding(10.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
@@ -106,7 +106,7 @@ fun DrawingCanvas(
             Canvas(
         Modifier.size(sheetWidth, sheetHeight)
             .clip(RoundedCornerShape(5.dp))
-            .background(backgroundColor)
+            .background(if (backgroundColor == Color.White) Color.Black else Color.White)
             .pointerInput(tool, color, brushSize, stabilizer, brushPreset, customBrushPath, frameIndex, selectedLayerId, selectedLayerDepth, documentMinSide, cameraZoom, cameraOffsetX, cameraOffsetY) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
