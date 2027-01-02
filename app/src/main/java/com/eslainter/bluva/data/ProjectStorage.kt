@@ -23,6 +23,7 @@ object ProjectStorage {
         put("normalized", stroke.normalized)
         put("shape", stroke.shape)
         put("brushPreset", stroke.brushPreset)
+        put("widthNormalized", stroke.widthNormalized)
         put("points", JSONArray().apply {
             stroke.points.forEach { point ->
                 put(JSONObject().apply {
@@ -58,8 +59,9 @@ object ProjectStorage {
                         it in setOf("path", "line", "rectangle", "ellipse")
                     } ?: "path",
                     brushPreset = stroke.optString("brushPreset", "Lápiz").takeIf {
-                        it in setOf("Lápiz", "Suave", "Texturizado", "Tinta")
-                    } ?: "Lápiz"
+                        it in setOf("Lápiz", "Grafito", "Suave", "Texturizado", "Tinta")
+                    } ?: "Lápiz",
+                    widthNormalized = stroke.optBoolean("widthNormalized", stroke.optBoolean("normalized", false))
                 )
             )
         }
@@ -80,7 +82,7 @@ object ProjectStorage {
             put("onionPrevious", project.onionPrevious.coerceIn(0, 4))
             put("onionNext", project.onionNext.coerceIn(0, 4))
             put("onionOpacity", project.onionOpacity.coerceIn(0.05f, 0.8f))
-            put("cameraZoom", project.cameraZoom.coerceIn(0.25f, 4f))
+            put("cameraZoom", project.cameraZoom.coerceIn(0.5f, 2.5f))
             put("cameraOffsetX", project.cameraOffsetX.coerceIn(-2000f, 2000f))
             put("cameraOffsetY", project.cameraOffsetY.coerceIn(-2000f, 2000f))
             put("playbackMode", project.playbackMode)
@@ -107,17 +109,6 @@ object ProjectStorage {
                 }
             })
             put("brushPreset", project.brushPreset)
-            put("drawingLibrary", JSONArray().apply {
-                project.drawingLibrary.forEach { asset ->
-                    put(JSONObject().apply {
-                        put("id", asset.id)
-                        put("name", asset.name)
-                        put("category", asset.category)
-                        put("createdAt", asset.createdAt)
-                        put("strokes", strokesToJson(asset.strokes))
-                    })
-                }
-            })
             put("lipSyncCues", JSONObject().apply {
                 project.lipSyncCues.forEach { (frame, cue) ->
                     if (frame >= 0 && cue in setOf("A", "E", "I", "O", "U", "M-B-P", "F-V", "L", "Sonrisa", "Cerrada", "Abierta")) {
@@ -302,7 +293,7 @@ object ProjectStorage {
                         onionPrevious = json.optInt("onionPrevious", 1).coerceIn(0, 4),
                         onionNext = json.optInt("onionNext", 1).coerceIn(0, 4),
                         onionOpacity = json.optDouble("onionOpacity", 0.28).toFloat().coerceIn(0.05f, 0.8f),
-                        cameraZoom = json.optDouble("cameraZoom", 1.0).toFloat().coerceIn(0.25f, 4f),
+                        cameraZoom = json.optDouble("cameraZoom", 1.0).toFloat().coerceIn(0.5f, 2.5f),
                         cameraOffsetX = json.optDouble("cameraOffsetX", 0.0).toFloat().coerceIn(-2000f, 2000f),
                         cameraOffsetY = json.optDouble("cameraOffsetY", 0.0).toFloat().coerceIn(-2000f, 2000f),
                         playbackMode = json.optString("playbackMode", "LOOP")
@@ -351,24 +342,6 @@ object ProjectStorage {
                             }
                         } ?: emptyMap(),
                         updatedAt = json.optLong("updatedAt", System.currentTimeMillis()),
-                        drawingLibrary = json.optJSONArray("drawingLibrary")?.let { assets ->
-                            buildList {
-                                for (i in 0 until assets.length()) {
-                                    val item = assets.optJSONObject(i) ?: continue
-                                    val name = item.optString("name").trim()
-                                    val strokes = jsonToStrokes(item.optJSONArray("strokes"))
-                                    if (name.isNotBlank() && strokes.isNotEmpty()) add(
-                                        ReusableDrawing(
-                                            id = item.optString("id").ifBlank { "drawing_$i" },
-                                            name = name.take(80),
-                                            category = item.optString("category", "General").take(40),
-                                            strokes = strokes,
-                                            createdAt = item.optLong("createdAt", System.currentTimeMillis())
-                                        )
-                                    )
-                                }
-                            }
-                        } ?: emptyList()
                     )
                 } catch (_: Exception) {
                     null

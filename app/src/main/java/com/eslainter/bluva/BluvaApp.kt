@@ -72,6 +72,7 @@ fun BluvaApp() {
     var desktopMode by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { preferences.edit().putBoolean("desktop_mode", true).apply() }
     var appearanceMode by remember { mutableStateOf(preferences.getString("appearance_mode", "Oscuro") ?: "Oscuro") }
+    var canvasBackground by remember { mutableStateOf(preferences.getString("canvas_background", "Blanco") ?: "Blanco") }
     var accentName by remember { mutableStateOf(preferences.getString("accent_name", "Azul") ?: "Azul") }
     var updateChannel by remember { mutableStateOf(preferences.getString("update_channel", "estable") ?: "estable") }
     var availableUpdate by remember { mutableStateOf<BluvaRelease?>(null) }
@@ -366,6 +367,11 @@ fun BluvaApp() {
                         appearanceMode = it
                         preferences.edit().putString("appearance_mode", it).apply()
                     },
+                    canvasBackground = canvasBackground,
+                    onCanvasBackground = {
+                        canvasBackground = it
+                        preferences.edit().putString("canvas_background", it).apply()
+                    },
                     accentName = accentName,
                     onAccentName = {
                         accentName = it
@@ -384,7 +390,8 @@ fun BluvaApp() {
                     onChange = { save(it) },
                     onBack = { active = null },
                     desktopMode = desktopMode,
-                    characterLibrary = characterLibrary
+                    characterLibrary = characterLibrary,
+                    canvasBackground = canvasBackground
                 )
             }
         }

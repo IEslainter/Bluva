@@ -48,6 +48,7 @@ object CharacterLibraryStorage {
         strokes.forEach { stroke -> put(JSONObject().apply {
             put("color", stroke.color); put("width", stroke.width); put("isEraser", stroke.isEraser)
             put("normalized", stroke.normalized); put("shape", stroke.shape); put("brushPreset", stroke.brushPreset)
+            put("widthNormalized", stroke.widthNormalized)
             put("points", JSONArray().apply { stroke.points.forEach { put(JSONObject().put("x", it.x).put("y", it.y)) } })
         }) }
     }
@@ -64,7 +65,8 @@ object CharacterLibraryStorage {
                 isEraser = item.optBoolean("isEraser", false),
                 normalized = item.optBoolean("normalized", false),
                 shape = item.optString("shape", "path"),
-                brushPreset = item.optString("brushPreset", "Lápiz")
+                brushPreset = item.optString("brushPreset", "Lápiz"),
+                widthNormalized = item.optBoolean("widthNormalized", item.optBoolean("normalized", false))
             ))
         }
     }

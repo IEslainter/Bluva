@@ -2,7 +2,7 @@
 
 **Bluva** es un proyecto de aplicación Android para animación 2D cuadro por cuadro.
 
-> Proyecto en desarrollo. La versión 0.0.6 está en construcción y todavía necesita compilación y pruebas antes de considerarse estable.
+> Proyecto en desarrollo. La versión 0.1.2 está en construcción y todavía necesita compilación y pruebas antes de considerarse estable.
 
 ## Estado actual
 
@@ -10,7 +10,7 @@
 - Lenguaje: Kotlin
 - Interfaz: Jetpack Compose
 - Sistema de compilación: Gradle
-- Versión en desarrollo: 0.0.6
+- Versión en desarrollo: 0.1.2
 
 ## Estructura del repositorio
 

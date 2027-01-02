@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 0.1.2 — En desarrollo
+
+- Se corrigió la exportación de proyectos antiguos que todavía guardan dibujos en el formato de fotograma original.
+- La exportación PNG ahora incluye imágenes importadas en las capas, respeta visibilidad y opacidad, y limpia recursos temporales al terminar.
+- Se añadió la exportación de una hoja de sprites PNG transparente con todos los fotogramas; la escala se ajusta para mantener el tamaño máximo de imagen en 4096 px.
+- Al insertar o eliminar fotogramas se conservan alineadas las marcas de sincronización labial.
+- El fotograma inicial de reproducción se reajusta cuando cambia la posición de los fotogramas.
+- Se mantiene la compatibilidad con proyectos existentes y el formato .bluva.
+
+> Esta versión está en desarrollo. Requiere compilación y pruebas funcionales en Android antes de considerarse lista.
+
+# Registro de cambios
+
 ## 0.0.10 — En desarrollo
 
 - Se añadió un modo escritorio configurable desde Preferencias.

@@ -32,7 +32,8 @@ fun AnimationEditor(
     onChange: (AnimationProject) -> Unit,
     onBack: () -> Unit,
     desktopMode: Boolean,
-    characterLibrary: CharacterLibrarySnapshot
+    characterLibrary: CharacterLibrarySnapshot,
+    canvasBackground: String
 ) {
     var selectedFrame by remember(project.id) { mutableIntStateOf(0) }
     var selectedLayerId by remember(project.id) {
@@ -47,7 +48,6 @@ fun AnimationEditor(
     var showTimelineWindow by remember(project.id) { mutableStateOf(true) }
     var showBrushWindow by remember(project.id) { mutableStateOf(false) }
     var showStudioFeatures by remember(project.id) { mutableStateOf(false) }
-    var showDrawingLibrary by remember(project.id) { mutableStateOf(false) }
     var showCharacterPicker by remember(project.id) { mutableStateOf(false) }
     var expandedCanvas by remember(project.id) { mutableStateOf(false) }
     val context = LocalContext.current
@@ -117,6 +117,24 @@ fun AnimationEditor(
                     Toast.makeText(context, "Secuencia PNG exportada", Toast.LENGTH_LONG).show()
                 }.onFailure {
                     Toast.makeText(context, it.message ?: "No se pudo exportar", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val spriteSheetLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        if (uri != null) {
+            val snapshot = liveProject
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { AnimationExporter.exportSpriteSheet(context, snapshot, uri) }
+                }
+                result.onSuccess {
+                    Toast.makeText(context, "Hoja de sprites exportada", Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    Toast.makeText(context, it.message ?: "No se pudo exportar la hoja", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -296,10 +314,19 @@ fun AnimationEditor(
                 add(insertAt, if (duplicate) currentImage else null)
             })
         }
+        val shiftedCues = liveProject.lipSyncCues.mapKeys { (index, _) ->
+            if (index >= insertAt) index + 1 else index
+        }.toMutableMap()
+        if (duplicate) {
+            liveProject.lipSyncCues[frameIndex]?.let { shiftedCues[insertAt] = it }
+        }
         publishProject(liveProject.copy(
             frames = newFrames,
             layers = newLayers,
-            lipSyncCues = liveProject.lipSyncCues.mapKeys { (index, _) -> if (index >= insertAt) index + 1 else index }
+            lipSyncCues = shiftedCues,
+            playbackStartFrame = if (liveProject.playbackStartFrame >= insertAt) {
+                liveProject.playbackStartFrame + 1
+            } else liveProject.playbackStartFrame
         ))
         selectedFrame = insertAt
     }
@@ -313,16 +340,23 @@ fun AnimationEditor(
                 if (frameIndex in indices) removeAt(frameIndex)
             }, imagePathsByFrame = layer.imagePathsByFrame.toMutableList().apply { if (frameIndex in indices) removeAt(frameIndex) })
         }
+        val shiftedCues = liveProject.lipSyncCues.mapNotNull { (index, cue) ->
+            when {
+                index == frameIndex -> null
+                index > frameIndex -> (index - 1) to cue
+                else -> index to cue
+            }
+        }.toMap()
+        val adjustedPlaybackStart = when {
+            liveProject.playbackStartFrame > frameIndex -> liveProject.playbackStartFrame - 1
+            liveProject.playbackStartFrame == frameIndex -> frameIndex.coerceAtMost(newFrames.lastIndex)
+            else -> liveProject.playbackStartFrame
+        }
         publishProject(liveProject.copy(
             frames = newFrames,
             layers = newLayers,
-            lipSyncCues = liveProject.lipSyncCues.mapNotNull { (index, cue) ->
-                when {
-                    index == frameIndex -> null
-                    index > frameIndex -> (index - 1) to cue
-                    else -> index to cue
-                }
-            }.toMap()
+            lipSyncCues = shiftedCues,
+            playbackStartFrame = adjustedPlaybackStart
         ))
         selectedFrame = frameIndex.coerceAtMost(newFrames.lastIndex)
     }
@@ -364,7 +398,6 @@ fun AnimationEditor(
                         }
                         ToolButton("Undo", false, ::undo)
                         ToolButton("Redo", false, ::redo)
-                        TextButton(onClick = { showDrawingLibrary = true }) { Text("Dibujos") }
                         Divider(Modifier.width(1.dp).height(24.dp), color = panel2)
                         TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
                         TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
@@ -389,9 +422,13 @@ fun AnimationEditor(
                         cameraZoom = project.cameraZoom,
                         cameraOffsetX = project.cameraOffsetX,
                         cameraOffsetY = project.cameraOffsetY,
+                        canvasWidth = project.canvasWidth,
+                        canvasHeight = project.canvasHeight,
+                        backgroundColor = if (canvasBackground == "Negro") androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
                         showGrid = project.showGrid,
                         currentPoints = currentPoints,
-                        onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) }
+                        onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) },
+                        onCameraChange = { zoom, offsetX, offsetY -> publishProject(liveProject.copy(cameraZoom = zoom, cameraOffsetX = offsetX, cameraOffsetY = offsetY)) }
                     )
                 }
                 if (!expandedCanvas && showTimelineWindow) {
@@ -482,7 +519,6 @@ fun AnimationEditor(
                     }
                     ToolButton("Undo", false, ::undo)
                     ToolButton("Redo", false, ::redo)
-                    TextButton(onClick = { showDrawingLibrary = true }) { Text("Dibujos") }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
@@ -506,9 +542,13 @@ fun AnimationEditor(
                     cameraZoom = project.cameraZoom,
                     cameraOffsetX = project.cameraOffsetX,
                     cameraOffsetY = project.cameraOffsetY,
+                    canvasWidth = project.canvasWidth,
+                    canvasHeight = project.canvasHeight,
+                    backgroundColor = if (canvasBackground == "Negro") androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
                     showGrid = project.showGrid,
                     currentPoints = currentPoints,
-                    onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) }
+                    onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) },
+                    onCameraChange = { zoom, offsetX, offsetY -> publishProject(liveProject.copy(cameraZoom = zoom, cameraOffsetX = offsetX, cameraOffsetY = offsetY)) }
                 )
                 if (showBrushWindow) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -585,33 +625,10 @@ fun AnimationEditor(
             onExportSequence = {
                 exportLauncher.launch("${liveProject.name}_frames.zip")
             },
+            onExportSpriteSheet = {
+                spriteSheetLauncher.launch("${liveProject.name}_spritesheet.png")
+            },
             onClose = { showStudioFeatures = false }
-        )
-    }
-
-    if (showDrawingLibrary) {
-        DrawingLibraryDialog(
-            drawings = liveProject.drawingLibrary,
-            currentStrokes = currentStrokes,
-            onSave = { name, category ->
-                publishProject(liveProject.copy(
-                    drawingLibrary = liveProject.drawingLibrary + ReusableDrawing(
-                        name = name,
-                        category = category,
-                        strokes = currentStrokes.toList()
-                    )
-                ))
-            },
-            onInsert = { drawing ->
-                updateCurrentStrokes(drawing.strokes)
-                showDrawingLibrary = false
-            },
-            onDelete = { drawingId ->
-                publishProject(liveProject.copy(
-                    drawingLibrary = liveProject.drawingLibrary.filterNot { it.id == drawingId }
-                ))
-            },
-            onClose = { showDrawingLibrary = false }
         )
     }
 
