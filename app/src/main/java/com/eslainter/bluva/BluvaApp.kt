@@ -143,7 +143,7 @@ fun BluvaApp() {
                 Toast.makeText(context, it.message ?: "No se pudo importar el archivo", Toast.LENGTH_LONG).show()
             }
         }
-        assetImportTarget = null
+        if (pendingDuplicateUri == null) assetImportTarget = null
     }
 
     fun resolveDuplicate(mode: String) {
@@ -158,6 +158,7 @@ fun BluvaApp() {
                 .onFailure { Toast.makeText(context, it.message ?: "No se pudo resolver el duplicado", Toast.LENGTH_LONG).show() }
         }
         pendingDuplicateUri = null
+        assetImportTarget = null
         showDuplicateDialog = false
     }
 
