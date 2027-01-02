@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.IOException
 import java.util.UUID
+import android.util.Base64
 
 object ProjectStorage {
     private fun folder(context: Context) =
@@ -382,6 +383,23 @@ object ProjectStorage {
             put("format", "BLUVA")
             put("fileVersion", 1)
         }
+        val imageAssets = JSONObject()
+        var embeddedBytes = 0L
+        val layers = root.optJSONArray("layers") ?: JSONArray()
+        for (i in 0 until layers.length()) {
+            val images = layers.optJSONObject(i)?.optJSONArray("images") ?: continue
+            for (j in 0 until images.length()) {
+                val path = images.optString(j).takeIf { it.isNotBlank() && it != "null" } ?: continue
+                val imageFile = File(path)
+                if (imageFile.isFile) {
+                    val bytes = imageFile.readBytes()
+                    embeddedBytes += bytes.size
+                    if (embeddedBytes > 48L * 1024L * 1024L) throw IOException("Los dibujos importados superan el límite de 48 MB para exportar")
+                    imageAssets.put(path, Base64.encodeToString(bytes, Base64.NO_WRAP))
+                }
+            }
+        }
+        root.put("imageAssets", imageAssets)
         context.contentResolver.openOutputStream(uri, "w")?.use { output ->
             output.write(root.toString().toByteArray(Charsets.UTF_8))
             output.flush()
@@ -423,6 +441,24 @@ object ProjectStorage {
 
         val newId = UUID.randomUUID().toString()
         root.put("id", newId)
+        val imageAssets = root.optJSONObject("imageAssets")
+        if (imageAssets != null) {
+            val destinationDir = File(context.filesDir, "bluva_projects/assets/$newId").apply { mkdirs() }
+            val layers = root.optJSONArray("layers") ?: JSONArray()
+            for (i in 0 until layers.length()) {
+                val images = layers.optJSONObject(i)?.optJSONArray("images") ?: continue
+                for (j in 0 until images.length()) {
+                    val oldPath = images.optString(j).takeIf { it.isNotBlank() && it != "null" } ?: continue
+                    val encoded = imageAssets.optString(oldPath).takeIf { it.isNotBlank() } ?: continue
+                    val bytes = try { Base64.decode(encoded, Base64.DEFAULT) } catch (_: Exception) { continue }
+                    val extension = File(oldPath).extension.takeIf { it.matches(Regex("[A-Za-z0-9]{1,8}")) } ?: "png"
+                    val destination = File(destinationDir, "${UUID.randomUUID()}.$extension")
+                    destination.writeBytes(bytes)
+                    images.put(j, destination.absolutePath)
+                }
+            }
+            root.remove("imageAssets")
+        }
         val directory = folder(context)
         val destination = File(directory, "${newId}.json")
         val temporary = File(directory, "${newId}.import.tmp")
@@ -448,5 +484,6 @@ object ProjectStorage {
         File(directory, "${project.id}.json.bak").delete()
         File(directory, "${project.id}.tmp").delete()
         File(directory, "${project.id}.import.tmp").delete()
+        File(context.filesDir, "bluva_projects/assets/${project.id}").deleteRecursively()
     }
 }
