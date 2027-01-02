@@ -22,11 +22,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.eslainter.bluva.data.AnimationLayer
 import com.eslainter.bluva.data.AnimationProject
 import com.eslainter.bluva.data.ProjectStorage
-import com.eslainter.bluva.data.RigCharacter
-import com.eslainter.bluva.data.RigStorage
+import com.eslainter.bluva.data.CharacterLibraryStorage
+import com.eslainter.bluva.data.CharacterLibrarySnapshot
 import com.eslainter.bluva.editor.AnimationEditor
 import com.eslainter.bluva.ui.ProjectHome
-import com.eslainter.bluva.ui.RigLibraryScreen
+import com.eslainter.bluva.ui.CharacterLibraryScreen
 import com.eslainter.bluva.ui.bg
 import com.eslainter.bluva.ui.bluvaTypography
 import com.eslainter.bluva.ui.applyBluvaAppearance
@@ -52,8 +52,11 @@ fun BluvaApp() {
         }
     }
     var active by remember { mutableStateOf<AnimationProject?>(null) }
-    var showRigLibrary by remember { mutableStateOf(false) }
-    val rigs = remember { mutableStateListOf<RigCharacter>().apply { addAll(RigStorage.loadAll(context)) } }
+    var showCharacterLibrary by remember { mutableStateOf(false) }
+    var characterLibrary by remember { mutableStateOf(CharacterLibraryStorage.load(context)) }
+    var assetImportTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingDuplicateUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var showDuplicateDialog by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<AnimationProject?>(null) }
     val preferences = remember { context.getSharedPreferences("bluva_preferences", android.content.Context.MODE_PRIVATE) }
     var desktopMode by remember { mutableStateOf(preferences.getBoolean("desktop_mode", false)) }
@@ -120,6 +123,44 @@ fun BluvaApp() {
         pendingExport = null
     }
 
+    val characterAssetLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val target = assetImportTarget
+        if (uri != null && target != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                CharacterLibraryStorage.importAsset(context, target.first, target.second, uri)
+            }.onSuccess { (updated, asset) ->
+                if (asset == null) {
+                    pendingDuplicateUri = uri
+                    showDuplicateDialog = true
+                } else {
+                    characterLibrary = updated
+                    Toast.makeText(context, "Archivo agregado a la biblioteca global", Toast.LENGTH_SHORT).show()
+                }
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "No se pudo importar el archivo", Toast.LENGTH_LONG).show()
+            }
+        }
+        assetImportTarget = null
+    }
+
+    fun resolveDuplicate(mode: String) {
+        val uri = pendingDuplicateUri ?: return
+        val target = assetImportTarget
+        if (target != null) {
+            runCatching { CharacterLibraryStorage.importAsset(context, target.first, target.second, uri, mode) }
+                .onSuccess { (updated, asset) ->
+                    if (asset != null) characterLibrary = updated
+                    Toast.makeText(context, if (asset == null) "Importación omitida" else "Archivo actualizado", Toast.LENGTH_SHORT).show()
+                }
+                .onFailure { Toast.makeText(context, it.message ?: "No se pudo resolver el duplicado", Toast.LENGTH_LONG).show() }
+        }
+        pendingDuplicateUri = null
+        showDuplicateDialog = false
+    }
+
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -167,31 +208,18 @@ fun BluvaApp() {
 
     MaterialTheme(colorScheme = colors, typography = bluvaTypography) {
         Surface(Modifier.fillMaxSize(), color = bg) {
-            if (showRigLibrary) {
-                RigLibraryScreen(
-                    rigs = rigs,
-                    onCreate = { rig ->
-                        scope.launch(Dispatchers.IO) {
-                            runCatching { RigStorage.save(context, rig, false) }.onSuccess {
-                                withContext(Dispatchers.Main) { rigs.removeAll { it.id == rig.id }; rigs.add(0, rig) }
-                            }.onFailure { error -> withContext(Dispatchers.Main) { Toast.makeText(context, error.message ?: "No se pudo crear el rig", Toast.LENGTH_LONG).show() } }
-                        }
+            if (showCharacterLibrary) {
+                CharacterLibraryScreen(
+                    snapshot = characterLibrary,
+                    onSnapshotChange = { updated ->
+                        characterLibrary = updated
+                        scope.launch(Dispatchers.IO) { runCatching { CharacterLibraryStorage.save(context, updated) } }
                     },
-                    onSave = { rig ->
-                        scope.launch(Dispatchers.IO) {
-                            runCatching { RigStorage.save(context, rig) }.onSuccess {
-                                val saved = RigStorage.load(context, rig.id) ?: rig
-                                withContext(Dispatchers.Main) { val index = rigs.indexOfFirst { it.id == rig.id }; if (index >= 0) rigs[index] = saved else rigs.add(0, saved) }
-                            }.onFailure { error -> withContext(Dispatchers.Main) { Toast.makeText(context, error.message ?: "No se pudo guardar el rig", Toast.LENGTH_LONG).show() } }
-                        }
+                    onImport = { characterId, folder ->
+                        assetImportTarget = characterId to folder
+                        characterAssetLauncher.launch(arrayOf("*/*"))
                     },
-                    onDelete = { rig ->
-                        scope.launch(Dispatchers.IO) {
-                            runCatching { RigStorage.delete(context, rig.id) }
-                            withContext(Dispatchers.Main) { rigs.removeAll { it.id == rig.id } }
-                        }
-                    },
-                    onBack = { showRigLibrary = false }
+                    onBack = { showCharacterLibrary = false }
                 )
             } else if (active == null) {
                 ProjectHome(
@@ -228,7 +256,7 @@ fun BluvaApp() {
                         pendingExport = project
                         exportLauncher.launch(project.name + ".bluva")
                     },
-                    onOpenRigs = { showRigLibrary = true },
+                    onOpenCharacterLibrary = { showCharacterLibrary = true },
                     desktopMode = desktopMode,
                     onDesktopMode = {
                         desktopMode = it
@@ -255,6 +283,21 @@ fun BluvaApp() {
             }
         }
     }
+    if (showDuplicateDialog) {
+        AlertDialog(
+            onDismissRequest = { resolveDuplicate("skip") },
+            title = { Text("Archivo duplicado") },
+            text = {
+                Column {
+                    Text("Este archivo ya existe en la biblioteca de este personaje.")
+                    TextButton(onClick = { resolveDuplicate("duplicate") }) { Text("Guardar también como copia") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { resolveDuplicate("replace") }) { Text("Reemplazar original") } },
+            dismissButton = { TextButton(onClick = { resolveDuplicate("skip") }) { Text("Omitir") } }
+        )
+    }
+
 }
 
 private tailrec fun Context.findBluvaActivity(): Activity? = when (this) {
