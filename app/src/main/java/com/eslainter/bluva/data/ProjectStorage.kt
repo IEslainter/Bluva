@@ -59,7 +59,7 @@ object ProjectStorage {
                         it in setOf("path", "line", "rectangle", "ellipse")
                     } ?: "path",
                     brushPreset = stroke.optString("brushPreset", "Lápiz").takeIf {
-                        it in setOf("Lápiz", "Suave", "Texturizado", "Tinta")
+                        it in setOf("Lápiz", "Grafito", "Suave", "Texturizado", "Tinta")
                     } ?: "Lápiz",
                     widthNormalized = stroke.optBoolean("widthNormalized", stroke.optBoolean("normalized", false))
                 )
