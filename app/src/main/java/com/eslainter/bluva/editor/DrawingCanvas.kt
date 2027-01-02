@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -54,7 +55,7 @@ fun DrawingCanvas(
     onCommit: (Int, String, DrawingStroke) -> Unit
 ) {
     val latestCommit = rememberUpdatedState(onCommit)
-    val imageCels = remember(layers, frameIndex) {
+    val imageCels: Map<String, ImageBitmap> = remember(layers, frameIndex) {
         layers.mapNotNull { layer ->
             val path = layer.imagePathsByFrame.getOrNull(frameIndex)
             val bitmap = path?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
@@ -257,12 +258,12 @@ fun DrawingCanvas(
                 translate(cameraOffsetX * parallax, cameraOffsetY * parallax)
                 scale(cameraZoom * depthScale, cameraZoom * depthScale, canvasCenter)
             }) {
-                imageCels[layer.id]?.let { bitmap ->
+                imageCels[layer.id]?.let { bitmap: ImageBitmap ->
                     val scale = minOf(size.width / bitmap.width, size.height / bitmap.height)
                     val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
                     val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
                     drawImage(
-                        bitmap = bitmap,
+                        image = bitmap,
                         dstOffset = IntOffset(((size.width - width) / 2f).toInt(), ((size.height - height) / 2f).toInt()),
                         dstSize = IntSize(width, height),
                         alpha = layer.opacity
