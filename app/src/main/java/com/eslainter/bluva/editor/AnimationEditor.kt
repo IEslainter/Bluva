@@ -31,7 +31,8 @@ fun AnimationEditor(
     project: AnimationProject,
     onChange: (AnimationProject) -> Unit,
     onBack: () -> Unit,
-    desktopMode: Boolean
+    desktopMode: Boolean,
+    characterLibrary: CharacterLibrarySnapshot
 ) {
     var selectedFrame by remember(project.id) { mutableIntStateOf(0) }
     var selectedLayerId by remember(project.id) {
@@ -47,6 +48,7 @@ fun AnimationEditor(
     var showBrushWindow by remember(project.id) { mutableStateOf(false) }
     var showStudioFeatures by remember(project.id) { mutableStateOf(false) }
     var showDrawingLibrary by remember(project.id) { mutableStateOf(false) }
+    var showCharacterPicker by remember(project.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var audioPlayer by remember(project.id) { mutableStateOf<MediaPlayer?>(null) }
@@ -282,7 +284,10 @@ fun AnimationEditor(
             val existing = layer.strokesByFrame.getOrNull(frameIndex).orEmpty()
             val drawings = layer.strokesByFrame.toMutableList()
             drawings.add(insertAt, if (duplicate) existing.toList() else emptyList())
-            layer.copy(strokesByFrame = drawings)
+            layer.copy(strokesByFrame = drawings, imagePathsByFrame = layer.imagePathsByFrame.toMutableList().apply {
+                val currentImage = getOrNull(frameIndex)
+                add(insertAt, if (duplicate) currentImage else null)
+            })
         }
         publishProject(liveProject.copy(
             frames = newFrames,
@@ -299,7 +304,7 @@ fun AnimationEditor(
         val newLayers = safeLayers.map { layer ->
             layer.copy(strokesByFrame = layer.strokesByFrame.toMutableList().apply {
                 if (frameIndex in indices) removeAt(frameIndex)
-            })
+            }, imagePathsByFrame = layer.imagePathsByFrame.toMutableList().apply { if (frameIndex in indices) removeAt(frameIndex) })
         }
         publishProject(liveProject.copy(
             frames = newFrames,
@@ -407,7 +412,8 @@ fun AnimationEditor(
                             { publishProject(liveProject.copy(onionSkin = it)) },
                             { publishProject(liveProject.copy(onionPrevious = it.coerceIn(0, 4))) },
                             { publishProject(liveProject.copy(onionNext = it.coerceIn(0, 4))) },
-                            { publishProject(liveProject.copy(onionOpacity = it.coerceIn(0.05f, 0.8f))) }
+                            { publishProject(liveProject.copy(onionOpacity = it.coerceIn(0.05f, 0.8f))) },
+                            { showCharacterPicker = true }
                         )
                     }
                 }
@@ -589,6 +595,32 @@ fun AnimationEditor(
                 ))
             },
             onClose = { showDrawingLibrary = false }
+        )
+    }
+
+    if (showCharacterPicker) {
+        CharacterPickerDialog(
+            snapshot = characterLibrary,
+            onInsert = { asset ->
+                runCatching {
+                    val projectPath = CharacterLibraryStorage.copyAssetToProject(context, asset, liveProject.id)
+                    val source = liveProject.layers.ifEmpty { safeLayers }
+                    val updatedLayers = source.map { layer ->
+                        if (layer.id == selectedLayerId) {
+                            val images = layer.imagePathsByFrame.toMutableList()
+                            while (images.size <= frameIndex) images.add(null)
+                            images[frameIndex] = projectPath
+                            layer.copy(imagePathsByFrame = images)
+                        } else layer
+                    }
+                    publishProject(liveProject.copy(layers = updatedLayers))
+                }.onSuccess {
+                    showCharacterPicker = false
+                }.onFailure {
+                    Toast.makeText(context, it.message ?: "No se pudo insertar el dibujo", Toast.LENGTH_LONG).show()
+                }
+            },
+            onClose = { showCharacterPicker = false }
         )
     }
 
