@@ -4,7 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -57,6 +57,7 @@ fun DrawingCanvas(
     cameraOffsetY: Float,
     canvasWidth: Int,
     canvasHeight: Int,
+    backgroundColor: Color,
     showGrid: Boolean,
     currentPoints: MutableList<DrawingPoint>,
     onCommit: (Int, String, DrawingStroke) -> Unit,
@@ -77,10 +78,13 @@ fun DrawingCanvas(
         }.toMap()
     }
 
+    Box(
+        modifier.background(if (backgroundColor == Color.White) Color(0xFF6B7280) else Color(0xFFB8BEC7)).padding(10.dp)
+    ) {
     Canvas(
-        modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.White)
+        Modifier.fillMaxSize()
+            .clip(RoundedCornerShape(5.dp))
+            .background(backgroundColor)
             .pointerInput(tool, color, brushSize, stabilizer, brushPreset, frameIndex, selectedLayerId, selectedLayerDepth, documentMinSide, cameraZoom, cameraOffsetX, cameraOffsetY) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -383,7 +387,7 @@ fun DrawingCanvas(
                             isEraser = tool == "Borrador",
                             normalized = true,
                             shape = previewShape,
-                            brushPreset = if (tool == "Lápiz") "Grafito" else brushPreset,
+                            brushPreset = if (tool == "Lápiz") "Lápiz" else brushPreset,
                             widthNormalized = false
                         )
                     )
@@ -392,4 +396,5 @@ fun DrawingCanvas(
             drawContext.canvas.restore()
         }
     }
-}
+    }
+}}
