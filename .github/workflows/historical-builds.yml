@@ -73,12 +73,212 @@ jobs:
           FAILED=0
           : > historical-apks/BUILD-REPORT.txt
 
+          BUILD_INDEX=0
           while IFS= read -r COMMIT; do
             [ -n "$COMMIT" ] || continue
+            BUILD_INDEX=$((BUILD_INDEX + 1))
             SHORT="${COMMIT:0:10}"
-            echo "===== Building commit $SHORT ($COMMIT) ====="
+            VERSION_CODE=$((100000 + BUILD_INDEX))
+            VERSION_NAME="Historical-$SHORT"
+            echo "===== Building $VERSION_NAME (versionCode $VERSION_CODE) from $COMMIT ====="
 
-            git checkout --force --detach "$COMMIT"
+            if ! git checkout --force --detach "$COMMIT"; then
+              echo "FAILED $SHORT - Git checkout error" | tee -a historical-apks/BUILD-REPORT.txt
+              FAILED=$((FAILED + 1))
+              continue
+            fi
+
+            export VERSION_CODE VERSION_NAME
+            if ! python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("app/build.gradle.kts")
+          if not path.is_file():
+              raise SystemExit("app/build.gradle.kts not found in this historical commit")
+
+          content = path.read_text(encoding="utf-8")
+          content, code_count = re.subn(
+              r'(?m)^([ \t]*)versionCode\s*=\s*\d+\s*
+              APK="app/build/outputs/apk/debug/app-debug.apk"
+              if [ -s "$APK" ]; then
+                cp "$APK" "historical-apks/Bluva-$SHORT.apk"
+                echo "SUCCESS $SHORT $COMMIT" | tee -a historical-apks/BUILD-REPORT.txt
+                SUCCESS=$((SUCCESS + 1))
+              else
+                echo "FAILED $SHORT - APK missing or empty" | tee -a historical-apks/BUILD-REPORT.txt
+                FAILED=$((FAILED + 1))
+              fi
+            else
+              echo "FAILED $SHORT - Gradle build error" | tee -a historical-apks/BUILD-REPORT.txt
+              FAILED=$((FAILED + 1))
+            fi
+          done < historical-commits.txt
+
+          echo "Successful builds: $SUCCESS"
+          echo "Failed builds: $FAILED"
+          echo "See BUILD-REPORT.txt for the complete result."
+          if [ "$SUCCESS" -eq 0 ]; then
+            echo "::error::None of the selected historical commits could be built."
+            exit 1
+          fi
+
+      - name: Checkout APK distribution branch
+        uses: actions/checkout@v4
+        with:
+          ref: bluva-updates
+          path: updates
+          fetch-depth: 0
+          token: ${{ github.token }}
+
+      - name: Publish historical APKs without replacing existing files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p updates/releases
+          ADDED=0
+          SKIPPED=0
+
+          shopt -s nullglob
+          for APK in historical-apks/*.apk; do
+            NAME="$(basename "$APK")"
+            DEST="updates/releases/$NAME"
+
+            if [ -e "$DEST" ]; then
+              echo "SKIPPED $NAME - already exists; keeping the published file unchanged."
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+
+            cp "$APK" "$DEST"
+            git -C updates add -- "releases/$NAME"
+            echo "QUEUED $NAME"
+            ADDED=$((ADDED + 1))
+          done
+
+          echo "New APKs: $ADDED"
+          echo "Existing APKs preserved: $SKIPPED"
+
+          if [ "$ADDED" -eq 0 ]; then
+            echo "No new APKs to publish."
+            exit 0
+          fi
+
+          git -C updates config user.name "github-actions[bot]"
+          git -C updates config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C updates commit -m "Publish rebuilt historical Bluva APKs"
+          git -C updates push origin HEAD:bluva-updates
+
+      - name: Upload historical build report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bluva-Historical-Build-Report
+          path: historical-apks/BUILD-REPORT.txt
+          if-no-files-found: warn
+          retention-days: 30
+,
+              lambda m: f'{m.group(1)}versionCode = {os.environ["VERSION_CODE"]}',
+              content,
+              count=1,
+          )
+          content, name_count = re.subn(
+              r'(?m)^([ \t]*)versionName\s*=\s*"[^"]*"\s*
+              APK="app/build/outputs/apk/debug/app-debug.apk"
+              if [ -s "$APK" ]; then
+                cp "$APK" "historical-apks/Bluva-$SHORT.apk"
+                echo "SUCCESS $SHORT $COMMIT" | tee -a historical-apks/BUILD-REPORT.txt
+                SUCCESS=$((SUCCESS + 1))
+              else
+                echo "FAILED $SHORT - APK missing or empty" | tee -a historical-apks/BUILD-REPORT.txt
+                FAILED=$((FAILED + 1))
+              fi
+            else
+              echo "FAILED $SHORT - Gradle build error" | tee -a historical-apks/BUILD-REPORT.txt
+              FAILED=$((FAILED + 1))
+            fi
+          done < historical-commits.txt
+
+          echo "Successful builds: $SUCCESS"
+          echo "Failed builds: $FAILED"
+          echo "See BUILD-REPORT.txt for the complete result."
+          if [ "$SUCCESS" -eq 0 ]; then
+            echo "::error::None of the selected historical commits could be built."
+            exit 1
+          fi
+
+      - name: Checkout APK distribution branch
+        uses: actions/checkout@v4
+        with:
+          ref: bluva-updates
+          path: updates
+          fetch-depth: 0
+          token: ${{ github.token }}
+
+      - name: Publish historical APKs without replacing existing files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p updates/releases
+          ADDED=0
+          SKIPPED=0
+
+          shopt -s nullglob
+          for APK in historical-apks/*.apk; do
+            NAME="$(basename "$APK")"
+            DEST="updates/releases/$NAME"
+
+            if [ -e "$DEST" ]; then
+              echo "SKIPPED $NAME - already exists; keeping the published file unchanged."
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+
+            cp "$APK" "$DEST"
+            git -C updates add -- "releases/$NAME"
+            echo "QUEUED $NAME"
+            ADDED=$((ADDED + 1))
+          done
+
+          echo "New APKs: $ADDED"
+          echo "Existing APKs preserved: $SKIPPED"
+
+          if [ "$ADDED" -eq 0 ]; then
+            echo "No new APKs to publish."
+            exit 0
+          fi
+
+          git -C updates config user.name "github-actions[bot]"
+          git -C updates config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C updates commit -m "Publish rebuilt historical Bluva APKs"
+          git -C updates push origin HEAD:bluva-updates
+
+      - name: Upload historical build report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bluva-Historical-Build-Report
+          path: historical-apks/BUILD-REPORT.txt
+          if-no-files-found: warn
+          retention-days: 30
+,
+              lambda m: f'{m.group(1)}versionName = "{os.environ["VERSION_NAME"]}"',
+              content,
+              count=1,
+          )
+          if code_count != 1 or name_count != 1:
+              raise SystemExit(
+                  f"Could not safely set historical version metadata "
+                  f"(versionCode matches={code_count}, versionName matches={name_count})"
+              )
+          path.write_text(content, encoding="utf-8")
+          PY
+            then
+              echo "FAILED $SHORT - could not set historical version metadata" | tee -a historical-apks/BUILD-REPORT.txt
+              FAILED=$((FAILED + 1))
+              continue
+            fi
 
             if gradle clean assembleDebug --stacktrace --console=plain; then
               APK="app/build/outputs/apk/debug/app-debug.apk"
