@@ -54,7 +54,8 @@ fun Timeline(
     onOnionEnabled: (Boolean) -> Unit,
     onOnionPrevious: (Int) -> Unit,
     onOnionNext: (Int) -> Unit,
-    onOnionOpacity: (Float) -> Unit
+    onOnionOpacity: (Float) -> Unit,
+    onOpenCharacters: () -> Unit = {}
 ) {
     var showOnionOptions by androidx.compose.runtime.remember(project.id) { androidx.compose.runtime.mutableStateOf(false) }
     Column(
@@ -81,6 +82,9 @@ fun Timeline(
             }
             TextButton(onClick = onDuplicate, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
                 Text("Duplicar", fontSize = 8.sp)
+            }
+            TextButton(onClick = onOpenCharacters, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
+                Text("Personajes", color = accent, fontSize = 8.sp)
             }
             TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp)) {
                 Text("×", color = Color(0xFFFF9292), fontSize = 12.sp)
