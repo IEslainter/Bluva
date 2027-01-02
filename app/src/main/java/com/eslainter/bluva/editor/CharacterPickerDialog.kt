@@ -69,7 +69,7 @@ fun CharacterPickerDialog(
                         val bitmap = remember(asset.localPath) { runCatching { BitmapFactory.decodeFile(asset.localPath)?.asImageBitmap() }.getOrNull() }
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(panel)
-                                .clickable(enabled = asset.strokes.isNotEmpty() || asset.mimeType == "image/png" || asset.mimeType == "image/jpeg") { onInsert(asset) }.padding(6.dp),
+                                .clickable(enabled = asset.strokes.isNotEmpty() || asset.mimeType == "image/png" || asset.mimeType == "image/jpeg" || asset.mimeType == "image/svg+xml" || asset.originalName.endsWith(".svg", true) || asset.originalName.endsWith(".psd", true)) { onInsert(asset) }.padding(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(54.dp).clip(RoundedCornerShape(5.dp)).background(panel2), contentAlignment = Alignment.Center) {
@@ -81,7 +81,7 @@ fun CharacterPickerDialog(
                                 Text(asset.name, fontSize = 11.sp, color = textMain)
                                 Text(asset.originalName, fontSize = 8.sp, color = androidx.compose.ui.graphics.Color.Gray, maxLines = 1)
                             }
-                            Text(if (asset.strokes.isNotEmpty() || asset.mimeType == "image/png" || asset.mimeType == "image/jpeg") "Insertar" else "Solo archivo", color = accent, fontSize = 10.sp)
+                            Text(if (asset.strokes.isNotEmpty() || asset.mimeType == "image/png" || asset.mimeType == "image/jpeg" || asset.mimeType == "image/svg+xml" || asset.originalName.endsWith(".svg", true) || asset.originalName.endsWith(".psd", true)) "Insertar" else "Solo archivo", color = accent, fontSize = 10.sp)
                         }
                         Spacer(Modifier.height(4.dp))
                     }
