@@ -51,14 +51,14 @@ jobs:
           MAJOR="${MAJOR:-0}"
           MINOR="${MINOR:-0}"
           PATCH="${PATCH:-0}"
-          VERSION_CODE_BASE=$((MAJOR * 1000000 + MINOR * 10000 + PATCH * 100))
+          VERSION_CODE_BASE=$((MAJOR * 100000000 + MINOR * 1000000 + PATCH * 10000))
           if [[ "$VERSION" == *-* ]]; then
             PRERELEASE="${VERSION#*-}"
             PRERELEASE_NUMBER="$(echo "$PRERELEASE" | grep -oE '[0-9]+' | tail -n 1)"
             PRERELEASE_NUMBER="${PRERELEASE_NUMBER:-1}"
             VERSION_CODE=$((VERSION_CODE_BASE + PRERELEASE_NUMBER))
           else
-            VERSION_CODE=$((VERSION_CODE_BASE + 99))
+            VERSION_CODE=$((VERSION_CODE_BASE + 9999))
           fi
           if [ "$VERSION_CODE" -lt 1 ]; then
             echo "::error::Invalid release tag. Use semantic versions such as v0.1.2."
