@@ -1,9 +1,11 @@
-
 name: Bluva - Build and Diagnostics
 
 on:
   push:
     branches: [main, 'redesign/**', 'feature/**']
+    paths-ignore:
+      - '.github/workflows/build.yml'
+      - '.github/workflows/historical-builds.yml'
   workflow_dispatch:
 
 permissions:
