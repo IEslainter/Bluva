@@ -122,6 +122,24 @@ fun AnimationEditor(
         }
     }
 
+    val spriteSheetLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/png")
+    ) { uri ->
+        if (uri != null) {
+            val snapshot = liveProject
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { AnimationExporter.exportSpriteSheet(context, snapshot, uri) }
+                }
+                result.onSuccess {
+                    Toast.makeText(context, "Hoja de sprites exportada", Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    Toast.makeText(context, it.message ?: "No se pudo exportar la hoja", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     LaunchedEffect(project.audioUri, project.audioVolume) {
         audioPlaying = false
         audioPlayer?.release()
@@ -600,6 +618,9 @@ fun AnimationEditor(
             audioPlaying = audioPlaying,
             onExportSequence = {
                 exportLauncher.launch("${liveProject.name}_frames.zip")
+            },
+            onExportSpriteSheet = {
+                spriteSheetLauncher.launch("${liveProject.name}_spritesheet.png")
             },
             onClose = { showStudioFeatures = false }
         )
