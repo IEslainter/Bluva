@@ -283,7 +283,8 @@ fun BluvaApp() {
                     project = active!!,
                     onChange = { save(it) },
                     onBack = { active = null },
-                    desktopMode = desktopMode
+                    desktopMode = desktopMode,
+                    characterLibrary = characterLibrary
                 )
             }
         }
