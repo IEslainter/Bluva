@@ -178,7 +178,7 @@ fun DrawingCanvas(
                                         DrawingStroke(
                                             points = currentPoints.toList(),
                                             color = strokeColor,
-                                            width = width * documentMinSide / size.minDimension.coerceAtLeast(1f),
+                                            width = width * documentMinSide / minOf(size.width, size.height).toFloat().coerceAtLeast(1f),
                                             isEraser = tool == "Borrador",
                                             normalized = true,
                                             shape = strokeShape,
