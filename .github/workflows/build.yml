@@ -151,9 +151,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin bluva-updates
 
+          INITIALIZE_BRANCH=false
           if git cat-file -e origin/bluva-updates:version.json 2>/dev/null; then
             git checkout -B updates-publish origin/bluva-updates
           else
+            INITIALIZE_BRANCH=true
             git checkout --orphan updates-publish
             find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           fi
@@ -181,7 +183,11 @@ jobs:
 
           git add releases/"$APK_NAME" version.json
           git commit -m "Publish Bluva $VERSION_NAME"
-          git push origin HEAD:bluva-updates
+          if [ "$INITIALIZE_BRANCH" = true ]; then
+            git push --force-with-lease origin HEAD:bluva-updates
+          else
+            git push origin HEAD:bluva-updates
+          fi
 
       - name: Final diagnostic report
         if: always()
