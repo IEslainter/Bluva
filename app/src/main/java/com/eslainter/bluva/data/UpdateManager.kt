@@ -148,6 +148,24 @@ object UpdateManager {
         }
         if (aSuffix == null && bSuffix != null) return 1
         if (aSuffix != null && bSuffix == null) return -1
-        return (aSuffix ?: "").compareTo(bSuffix ?: "")
+        if (aSuffix == null || bSuffix == null) return 0
+        val aParts = aSuffix.split(".")
+        val bParts = bSuffix.split(".")
+        for (index in 0 until maxOf(aParts.size, bParts.size)) {
+            if (index >= aParts.size) return -1
+            if (index >= bParts.size) return 1
+            val left = aParts[index]
+            val right = bParts[index]
+            val leftNumber = left.toLongOrNull()
+            val rightNumber = right.toLongOrNull()
+            val comparison = when {
+                leftNumber != null && rightNumber != null -> leftNumber.compareTo(rightNumber)
+                leftNumber != null -> -1
+                rightNumber != null -> 1
+                else -> left.compareTo(right)
+            }
+            if (comparison != 0) return comparison
+        }
+        return 0
     }
 }
