@@ -261,7 +261,7 @@ object CharacterLibraryStorage {
     }
 
     private fun renderSvgToPng(source: File, destination: File) {
-        val svg = SVG.getFromFile(source)
+        val svg = source.inputStream().use { input -> SVG.getFromInputStream(input) }
         val naturalWidth = svg.documentWidth.takeIf { it.isFinite() && it > 0f } ?: 1024f
         val naturalHeight = svg.documentHeight.takeIf { it.isFinite() && it > 0f } ?: 1024f
         val scale = minOf(1f, 4096f / maxOf(naturalWidth, naturalHeight))
