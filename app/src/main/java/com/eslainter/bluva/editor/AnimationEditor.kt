@@ -51,7 +51,28 @@ fun AnimationEditor(
     var showCharacterPicker by remember(project.id) { mutableStateOf(false) }
     var expandedCanvas by remember(project.id) { mutableStateOf(false) }
     val context = LocalContext.current
+    var customBrushPath by remember(project.id) {
+        mutableStateOf(context.getSharedPreferences("bluva_preferences", android.content.Context.MODE_PRIVATE).getString("custom_brush_path", "") ?: "")
+    }
     val scope = rememberCoroutineScope()
+    val brushImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val directory = java.io.File(context.filesDir, "custom_brushes").apply { mkdirs() }
+                val destination = java.io.File(directory, "brush_${System.currentTimeMillis()}.png")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    destination.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("No se pudo leer el PNG")
+                customBrushPath = destination.absolutePath
+                context.getSharedPreferences("bluva_preferences", android.content.Context.MODE_PRIVATE)
+                    .edit().putString("custom_brush_path", customBrushPath).apply()
+                Toast.makeText(context, "Pincel PNG importado", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, it.message ?: "No se pudo importar el pincel", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var audioPlayer by remember(project.id) { mutableStateOf<MediaPlayer?>(null) }
     var audioPlaying by remember(project.id) { mutableStateOf(false) }
     val animationEngine = remember(project.id) { BluvaAnimationEngine() }
@@ -401,6 +422,7 @@ fun AnimationEditor(
                         Divider(Modifier.width(1.dp).height(24.dp), color = panel2)
                         TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
                         TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
+                        TextButton(onClick = { brushImageLauncher.launch(arrayOf("image/png")) }) { Text("Importar PNG") }
                         TextButton(onClick = { showStudioFeatures = true }) { Text("Producción") }
                         TextButton(onClick = { expandedCanvas = true }) { Text("Ampliar dibujo") }
                     }
@@ -424,6 +446,7 @@ fun AnimationEditor(
                         cameraOffsetY = project.cameraOffsetY,
                         canvasWidth = project.canvasWidth,
                         canvasHeight = project.canvasHeight,
+                        customBrushPath = customBrushPath,
                         backgroundColor = if (canvasBackground == "Negro") androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
                         showGrid = project.showGrid,
                         currentPoints = currentPoints,
@@ -521,6 +544,7 @@ fun AnimationEditor(
                     ToolButton("Redo", false, ::redo)
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    TextButton(onClick = { brushImageLauncher.launch(arrayOf("image/png")) }) { Text("Importar pincel PNG") }
                     TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
                     TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
                     TextButton(onClick = { showStudioFeatures = true }) { Text("Producción") }
@@ -544,6 +568,7 @@ fun AnimationEditor(
                     cameraOffsetY = project.cameraOffsetY,
                     canvasWidth = project.canvasWidth,
                     canvasHeight = project.canvasHeight,
+                    customBrushPath = customBrushPath,
                     backgroundColor = if (canvasBackground == "Negro") androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
                     showGrid = project.showGrid,
                     currentPoints = currentPoints,
