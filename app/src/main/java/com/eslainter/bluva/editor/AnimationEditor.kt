@@ -49,6 +49,7 @@ fun AnimationEditor(
     var showStudioFeatures by remember(project.id) { mutableStateOf(false) }
     var showDrawingLibrary by remember(project.id) { mutableStateOf(false) }
     var showCharacterPicker by remember(project.id) { mutableStateOf(false) }
+    var expandedCanvas by remember(project.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var audioPlayer by remember(project.id) { mutableStateOf<MediaPlayer?>(null) }
@@ -350,7 +351,8 @@ fun AnimationEditor(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (desktopMode) {
             Box(Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize().padding(6.dp)) {
+                Column(if (expandedCanvas) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(6.dp)) {
+                    if (!expandedCanvas) {
                     EditorTopBar(project, onBack, { showFps = true }, { showSettings = true }, playing, frameIndex, frames.size, { if (!playing) { selectedFrame = project.playbackStartFrame.coerceIn(0, frames.lastIndex); playing = true } else playing = false }, { selectedFrame = (frameIndex - 1).coerceAtLeast(0); playing = false }, { selectedFrame = (frameIndex + 1).coerceAtMost(frames.lastIndex); playing = false })
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -367,9 +369,11 @@ fun AnimationEditor(
                         TextButton(onClick = { showTimelineWindow = !showTimelineWindow }) { Text(if (showTimelineWindow) "Ocultar timeline" else "Timeline") }
                         TextButton(onClick = { showBrushWindow = !showBrushWindow }) { Text(if (showBrushWindow) "Ocultar pincel" else "Pincel") }
                         TextButton(onClick = { showStudioFeatures = true }) { Text("Producción") }
+                        TextButton(onClick = { expandedCanvas = true }) { Text("Ampliar dibujo") }
+                    }
                     }
                     DrawingCanvas(
-                        modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp),
+                        modifier = if (expandedCanvas) Modifier.fillMaxSize() else Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp),
                         layers = safeLayers,
                         frameIndex = frameIndex,
                         selectedLayerId = currentLayer.id,
@@ -390,7 +394,7 @@ fun AnimationEditor(
                         onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) }
                     )
                 }
-                if (showTimelineWindow) {
+                if (!expandedCanvas && showTimelineWindow) {
                     WorkspaceWindow("Timeline", IntOffset(18, 280), 520.dp, 320.dp, { showTimelineWindow = false }) {
                         Timeline(
                             project, safeLayers, currentLayer.id, frameIndex,
@@ -423,7 +427,7 @@ fun AnimationEditor(
                         )
                     }
                 }
-                if (showBrushWindow) {
+                if (!expandedCanvas && showBrushWindow) {
                     WorkspaceWindow("Pincel y animación", IntOffset(560, 45), 250.dp, 520.dp, { showBrushWindow = false }) {
                         PropertiesPanel(
                             color = selectedColor,
@@ -458,6 +462,12 @@ fun AnimationEditor(
                             onShowGrid = { publishProject(liveProject.copy(showGrid = it)) }
                         )
                     }
+                }
+                if (expandedCanvas) {
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { expandedCanvas = false },
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(12.dp)
+                    ) { Text("Restaurar paneles") }
                 }
             }
         } else {
