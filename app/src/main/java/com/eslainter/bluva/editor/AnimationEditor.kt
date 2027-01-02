@@ -414,7 +414,7 @@ fun AnimationEditor(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
-                        listOf("Lápiz", "Pincel", "Borrador").forEach {
+                        listOf("Lápiz", "Pincel", "Pincel PNG", "Borrador").forEach {
                             ToolButton(it, selectedTool == it) { selectedTool = it; publishProject(liveProject.copy(selectedTool = it)) }
                         }
                         ToolButton("Undo", false, ::undo)
@@ -537,7 +537,7 @@ fun AnimationEditor(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf("Lápiz", "Pincel", "Marcador", "Borrador", "Línea", "Rectángulo", "Elipse").forEach {
+                    listOf("Lápiz", "Pincel", "Pincel PNG", "Marcador", "Borrador", "Línea", "Rectángulo", "Elipse").forEach {
                         ToolButton(it, selectedTool == it) { selectedTool = it; publishProject(liveProject.copy(selectedTool = it)) }
                     }
                     ToolButton("Undo", false, ::undo)
