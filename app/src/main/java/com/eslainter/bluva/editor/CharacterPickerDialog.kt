@@ -33,7 +33,7 @@ fun CharacterPickerDialog(
     val prefix = if (folderPath.isBlank()) "" else "$folderPath/"
     val childFolders = allFolders.filter { it.startsWith(prefix) }
         .map { it.removePrefix(prefix).substringBefore("/") }.filter { it.isNotBlank() }.distinct().sorted()
-    val assets = snapshot.assets.filter { it.characterId == characterId && it.folderPath == folderPath }
+    val assets = snapshot.assets.filter { it.characterId == characterId && it.folderPath == folderPath && !it.originalName.endsWith(".bluva", true) }
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -69,19 +69,19 @@ fun CharacterPickerDialog(
                         val bitmap = remember(asset.localPath) { runCatching { BitmapFactory.decodeFile(asset.localPath)?.asImageBitmap() }.getOrNull() }
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(panel)
-                                .clickable { onInsert(asset) }.padding(6.dp),
+                                .clickable(enabled = asset.strokes.isNotEmpty() || asset.mimeType == "image/png" || asset.mimeType == "image/jpeg") { onInsert(asset) }.padding(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(54.dp).clip(RoundedCornerShape(5.dp)).background(panel2), contentAlignment = Alignment.Center) {
                                 if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                else Text(asset.originalName.substringAfterLast('.', "FILE").uppercase(), color = accent, fontSize = 10.sp)
+                                else Text(if (asset.strokes.isNotEmpty()) "DIBUJO" else asset.originalName.substringAfterLast('.', "FILE").uppercase(), color = accent, fontSize = 10.sp)
                             }
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(asset.name, fontSize = 11.sp, color = textMain)
                                 Text(asset.originalName, fontSize = 8.sp, color = androidx.compose.ui.graphics.Color.Gray, maxLines = 1)
                             }
-                            Text("Insertar", color = accent, fontSize = 10.sp)
+                            Text(if (asset.strokes.isNotEmpty() || asset.mimeType == "image/png" || asset.mimeType == "image/jpeg") "Insertar" else "Solo archivo", color = accent, fontSize = 10.sp)
                         }
                         Spacer(Modifier.height(4.dp))
                     }
