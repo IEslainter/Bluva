@@ -20,6 +20,7 @@ fun StudioFeaturesDialog(
     onToggleAudioPreview: () -> Unit,
     audioPlaying: Boolean,
     onExportSequence: () -> Unit,
+    onExportSpriteSheet: () -> Unit,
     onClose: () -> Unit
 ) {
     var section by remember { mutableStateOf("Pinceles") }
@@ -209,7 +210,10 @@ fun StudioFeaturesDialog(
                         Button(onClick = onExportSequence, modifier = Modifier.fillMaxWidth()) {
                             Text("Exportar secuencia PNG (.zip)")
                         }
-                        Text("El archivo contiene un PNG por fotograma y conserva la resolución del proyecto. El audio no se incluye en esta secuencia.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton(onClick = onExportSpriteSheet, modifier = Modifier.fillMaxWidth()) {
+                            Text("Exportar hoja de sprites (.png)")
+                        }
+                        Text("La secuencia guarda un PNG por fotograma. La hoja de sprites coloca todos los fotogramas en una sola imagen transparente y reduce su escala si hace falta para no superar 4096 px. El audio no se incluye.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Divider()
                         Text("El formato de proyecto .bluva sigue disponible desde la biblioteca. La exportación directa a GIF y MP4 aún no está implementada.", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
