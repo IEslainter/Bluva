@@ -53,11 +53,14 @@ fun DrawingCanvas(
     cameraZoom: Float,
     cameraOffsetX: Float,
     cameraOffsetY: Float,
+    canvasWidth: Int,
+    canvasHeight: Int,
     showGrid: Boolean,
     currentPoints: MutableList<DrawingPoint>,
     onCommit: (Int, String, DrawingStroke) -> Unit,
     onCameraChange: (Float, Float, Float) -> Unit
 ) {
+    val documentMinSide = minOf(canvasWidth, canvasHeight).coerceAtLeast(1).toFloat()
     val latestCommit = rememberUpdatedState(onCommit)
     val latestCameraChange = rememberUpdatedState(onCameraChange)
     var viewportZoom by remember(cameraZoom) { mutableFloatStateOf(cameraZoom) }
@@ -173,7 +176,7 @@ fun DrawingCanvas(
                                         DrawingStroke(
                                             points = currentPoints.toList(),
                                             color = strokeColor,
-                                            width = width,
+                                            width = width * documentMinSide / size.minDimension.coerceAtLeast(1f),
                                             isEraser = tool == "Borrador",
                                             normalized = true,
                                             shape = strokeShape,
@@ -225,7 +228,7 @@ fun DrawingCanvas(
                 "Suave" -> 1.12f
                 else -> 1f
             }
-            val baseWidth = (if (stroke.widthNormalized) stroke.width * size.minDimension else stroke.width)
+            val baseWidth = if (stroke.widthNormalized) stroke.width * size.minDimension else stroke.width * (size.minDimension / documentMinSide)
             val width = baseWidth * presetWidth
             val paint = tint ?: Color(stroke.color).copy(alpha = Color(stroke.color).alpha * layerOpacity * presetAlpha)
             val start = points.first()
@@ -375,7 +378,7 @@ fun DrawingCanvas(
                         DrawingStroke(
                             points = currentPoints.toList(),
                             color = color,
-                            width = brushSize,
+                            width = brushSize * documentMinSide / size.minDimension.coerceAtLeast(1f),
                             isEraser = tool == "Borrador",
                             normalized = true,
                             shape = previewShape,
