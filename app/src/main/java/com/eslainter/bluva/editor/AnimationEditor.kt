@@ -423,7 +423,9 @@ fun AnimationEditor(
                         cameraOffsetY = project.cameraOffsetY,
                         showGrid = project.showGrid,
                         currentPoints = currentPoints,
-                        onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) }
+                        onCommit = { frame, layer, stroke -> commitStroke(frame, layer, stroke) },
+                    onCameraChange = { zoom, offsetX, offsetY -> publishProject(liveProject.copy(cameraZoom = zoom, cameraOffsetX = offsetX, cameraOffsetY = offsetY)) },
+                        onCameraChange = { zoom, offsetX, offsetY -> publishProject(liveProject.copy(cameraZoom = zoom, cameraOffsetX = offsetX, cameraOffsetY = offsetY)) }
                     )
                 }
                 if (!expandedCanvas && showTimelineWindow) {
