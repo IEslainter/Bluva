@@ -20,6 +20,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import android.graphics.BitmapFactory
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.eslainter.bluva.data.AnimationLayer
@@ -49,6 +53,13 @@ fun DrawingCanvas(
     onCommit: (Int, String, DrawingStroke) -> Unit
 ) {
     val latestCommit = rememberUpdatedState(onCommit)
+    val imageCels = remember(layers, frameIndex) {
+        layers.mapNotNull { layer ->
+            val path = layer.imagePathsByFrame.getOrNull(frameIndex)
+            val bitmap = path?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
+            if (bitmap == null) null else layer.id to bitmap
+        }.toMap()
+    }
 
     Canvas(
         modifier
@@ -245,6 +256,17 @@ fun DrawingCanvas(
                 translate(cameraOffsetX * parallax, cameraOffsetY * parallax)
                 scale(cameraZoom * depthScale, cameraZoom * depthScale, canvasCenter)
             }) {
+                imageCels[layer.id]?.let { bitmap ->
+                    val scale = minOf(size.width / bitmap.width, size.height / bitmap.height)
+                    val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
+                    val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
+                    drawImage(
+                        bitmap = bitmap,
+                        dstOffset = IntOffset(((size.width - width) / 2f).toInt(), ((size.height - height) / 2f).toInt()),
+                        dstSize = IntSize(width, height),
+                        alpha = layer.opacity
+                    )
+                }
                 strokes.forEach { drawOne(it, layerOpacity = layer.opacity) }
                 if (layer.id == selectedLayerId && currentPoints.isNotEmpty()) {
                     val previewShape = when (tool) {
