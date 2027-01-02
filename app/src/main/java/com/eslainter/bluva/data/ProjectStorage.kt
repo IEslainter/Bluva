@@ -145,6 +145,9 @@ object ProjectStorage {
                         put("cels", JSONArray().apply {
                             layer.strokesByFrame.forEach { put(strokesToJson(it)) }
                         })
+                        put("images", JSONArray().apply {
+                            layer.imagePathsByFrame.forEach { put(it ?: JSONObject.NULL) }
+                        })
                     })
                 }
             })
@@ -250,6 +253,9 @@ object ProjectStorage {
                         for (i in 0 until layersJson.length()) {
                             val layer = layersJson.optJSONObject(i) ?: continue
                             val cels = layer.optJSONArray("cels") ?: JSONArray()
+                            val imageCels = layer.optJSONArray("images") ?: JSONArray()
+                            val imagePaths = mutableListOf<String?>()
+                            for (j in 0 until imageCels.length()) imagePaths.add(imageCels.optString(j).takeIf { it.isNotBlank() && it != "null" })
                             val drawings = mutableListOf<List<DrawingStroke>>()
                             for (j in 0 until cels.length()) {
                                 drawings.add(jsonToStrokes(cels.optJSONArray(j)))
@@ -263,7 +269,8 @@ object ProjectStorage {
                                     locked = layer.optBoolean("locked", false),
                                     opacity = layer.optDouble("opacity", 1.0).toFloat().coerceIn(0f, 1f),
                                     depth = layer.optDouble("depth", 0.0).toFloat().coerceIn(0f, 100f),
-                                    strokesByFrame = drawings
+                                    strokesByFrame = drawings,
+                                    imagePathsByFrame = imagePaths
                                 )
                             )
                         }
