@@ -3,10 +3,10 @@ name: Bluva - Rebuild Historical Versions
 on:
   workflow_dispatch:
     inputs:
-      tag_pattern:
-        description: "Tags to rebuild (for example: v* or v0.1.*)"
+      commit_limit:
+        description: "How many recent code-changing commits to rebuild (1-100)"
         required: true
-        default: "v*"
+        default: "30"
         type: string
 
 permissions:
@@ -20,11 +20,38 @@ jobs:
   rebuild:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository and tags
+      - name: Checkout repository history
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          fetch-tags: true
+          fetch-tags: false
+
+      - name: Validate requested commit count and collect historical commits
+        id: history
+        shell: bash
+        env:
+          COMMIT_LIMIT: ${{ inputs.commit_limit }}
+        run: |
+          set -euo pipefail
+
+          if ! [[ "$COMMIT_LIMIT" =~ ^[0-9]+$ ]] || [ "$COMMIT_LIMIT" -lt 1 ] || [ "$COMMIT_LIMIT" -gt 100 ]; then
+            echo "::error::commit_limit must be a number between 1 and 100."
+            exit 1
+          fi
+
+          git log --format='%H' -n "$COMMIT_LIMIT" HEAD -- \
+            app/src app/build.gradle.kts build.gradle.kts settings.gradle.kts gradle.properties \
+            | tac > historical-commits.txt
+
+          COUNT="$(wc -l < historical-commits.txt | tr -d ' ')"
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::No commits changing Bluva source or build configuration were found."
+            exit 1
+          fi
+
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          echo "Selected $COUNT historical code commits:"
+          cat historical-commits.txt
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -37,77 +64,43 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Rebuild every matching historical tag
+      - name: Rebuild historical commits
         shell: bash
-        env:
-          TAG_PATTERN: ${{ inputs.tag_pattern }}
-          BLUVA_KEYSTORE_BASE64: ${{ secrets.BLUVA_KEYSTORE_BASE64 }}
-          BLUVA_KEYSTORE_PASSWORD: ${{ secrets.BLUVA_KEYSTORE_PASSWORD }}
-          BLUVA_KEY_ALIAS: ${{ secrets.BLUVA_KEY_ALIAS }}
-          BLUVA_KEY_PASSWORD: ${{ secrets.BLUVA_KEY_PASSWORD }}
         run: |
-          set -u
+          set -uo pipefail
           mkdir -p historical-apks
-          git fetch --force --tags
-          mapfile -t TAGS < <(git tag --list "$TAG_PATTERN" --sort=version:refname)
-
-          if [ "${#TAGS[@]}" -eq 0 ]; then
-            echo "::error::No Git tags matched '$TAG_PATTERN'. Historical builds require tagged versions."
-            exit 1
-          fi
-
-          if [ -z "$BLUVA_KEYSTORE_BASE64" ] || [ -z "$BLUVA_KEYSTORE_PASSWORD" ] || [ -z "$BLUVA_KEY_ALIAS" ] || [ -z "$BLUVA_KEY_PASSWORD" ]; then
-            echo "::error::Persistent signing secrets are missing. Refusing to create APKs signed with temporary keys."
-            exit 1
-          fi
-
-          printf "Tags selected: %s\n" "${TAGS[*]}"
           SUCCESS=0
           FAILED=0
           : > historical-apks/BUILD-REPORT.txt
 
-          for TAG in "${TAGS[@]}"; do
-            VERSION="${TAG#v}"
-            echo "===== Building $TAG ====="
-            git checkout --force --detach "$TAG"
-            export BLUVA_VERSION_NAME="$VERSION"
+          while IFS= read -r COMMIT; do
+            [ -n "$COMMIT" ] || continue
+            SHORT="${COMMIT:0:10}"
+            echo "===== Building commit $SHORT ($COMMIT) ====="
 
-            CORE="${VERSION%%-*}"
-            IFS='.' read -r MAJOR MINOR PATCH <<< "$CORE"
-            MAJOR="${MAJOR:-0}"
-            MINOR="${MINOR:-0}"
-            PATCH="${PATCH:-0}"
-            BASE=$((10#$MAJOR * 100000000 + 10#$MINOR * 1000000 + 10#$PATCH * 10000))
-            if [[ "$VERSION" == *-* ]]; then
-              SUFFIX="${VERSION#*-}"
-              PRE_NUMBER="$(echo "$SUFFIX" | grep -oE '[0-9]+' | tail -n 1)"
-              PRE_NUMBER="${PRE_NUMBER:-1}"
-              export BLUVA_VERSION_CODE=$((BASE + PRE_NUMBER))
-            else
-              export BLUVA_VERSION_CODE=$((BASE + 9999))
-            fi
+            git checkout --force --detach "$COMMIT"
 
             if gradle clean assembleDebug --stacktrace --console=plain; then
               APK="app/build/outputs/apk/debug/app-debug.apk"
               if [ -s "$APK" ]; then
-                cp "$APK" "historical-apks/Bluva-$TAG.apk"
-                echo "SUCCESS $TAG" | tee -a historical-apks/BUILD-REPORT.txt
+                cp "$APK" "historical-apks/Bluva-$SHORT.apk"
+                echo "SUCCESS $SHORT $COMMIT" | tee -a historical-apks/BUILD-REPORT.txt
                 SUCCESS=$((SUCCESS + 1))
               else
-                echo "FAILED $TAG - APK missing or empty" | tee -a historical-apks/BUILD-REPORT.txt
+                echo "FAILED $SHORT - APK missing or empty" | tee -a historical-apks/BUILD-REPORT.txt
                 FAILED=$((FAILED + 1))
               fi
             else
-              echo "FAILED $TAG - Gradle build error" | tee -a historical-apks/BUILD-REPORT.txt
+              echo "FAILED $SHORT - Gradle build error" | tee -a historical-apks/BUILD-REPORT.txt
               FAILED=$((FAILED + 1))
             fi
-          done
+          done < historical-commits.txt
 
           echo "Successful builds: $SUCCESS"
           echo "Failed builds: $FAILED"
-          echo "See BUILD-REPORT.txt for details."
+          echo "See BUILD-REPORT.txt for the complete result."
           if [ "$SUCCESS" -eq 0 ]; then
-            echo "::error::None of the historical tags could be built."
+            echo "::error::None of the selected historical commits could be built."
             exit 1
           fi
 
