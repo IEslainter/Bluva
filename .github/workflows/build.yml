@@ -9,6 +9,10 @@ on:
       - '.gitignore'
   workflow_dispatch:
 
+concurrency:
+  group: bluva-update-publication
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -156,7 +160,12 @@ jobs:
 
           mkdir -p releases
           cp "$RUNNER_TEMP/bluva-publish/app.apk" "releases/$APK_NAME"
-          cat > version.json <<EOF
+          CURRENT_CODE=0
+          if [ -f version.json ]; then
+            CURRENT_CODE="$(python3 -c 'import json; print(int(json.load(open("version.json")).get("versionCode", 0)))')"
+          fi
+          if [ "$VERSION_CODE" -gt "$CURRENT_CODE" ]; then
+            cat > version.json <<EOF
           {
             "versionName": "$VERSION_NAME",
             "versionCode": $VERSION_CODE,
@@ -166,6 +175,9 @@ jobs:
             "notes": "Actualización automática de Bluva. Compilación $GITHUB_RUN_NUMBER."
           }
           EOF
+          else
+            echo "A newer APK is already published; preserving current version.json."
+          fi
 
           git add releases/"$APK_NAME" version.json
           git commit -m "Publish Bluva $VERSION_NAME"
