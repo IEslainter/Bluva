@@ -3,6 +3,8 @@ package com.eslainter.bluva.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -32,6 +34,8 @@ fun ProjectHome(
     onDesktopMode: (Boolean) -> Unit,
     appearanceMode: String,
     onAppearanceMode: (String) -> Unit,
+    canvasBackground: String,
+    onCanvasBackground: (String) -> Unit,
     accentName: String,
     onAccentName: (String) -> Unit,
     updateChannel: String,
@@ -132,18 +136,9 @@ fun ProjectHome(
                 if (selectedSection == "Preferencias") {
                     Column(
                         Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp))
-                            .background(panel).padding(16.dp),
+                            .background(panel).verticalScroll(rememberScrollState()).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text("Espacio de trabajo", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Modo escritorio permanente", color = textMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("La distribución de escritorio siempre está activa.", color = Color.Gray, fontSize = 9.sp)
-                            }
-                            Switch(checked = true, onCheckedChange = null)
-                        }
-                        Divider(color = panel2)
                         Text("Actualizaciones", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text("Canal de versiones", color = textMain, fontSize = 11.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -177,6 +172,18 @@ fun ProjectHome(
                                 FilterChip(
                                     selected = appearanceMode == mode,
                                     onClick = { onAppearanceMode(mode) },
+                                    label = { Text(mode, fontSize = 10.sp) }
+                                )
+                            }
+                        }
+                        Divider(color = panel2)
+                        Text("Fondo del lienzo", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Color del área donde dibujas", color = Color.Gray, fontSize = 10.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Blanco", "Negro").forEach { mode ->
+                                FilterChip(
+                                    selected = canvasBackground == mode,
+                                    onClick = { onCanvasBackground(mode) },
                                     label = { Text(mode, fontSize = 10.sp) }
                                 )
                             }
