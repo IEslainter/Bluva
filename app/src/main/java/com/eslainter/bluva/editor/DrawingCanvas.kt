@@ -2,12 +2,14 @@ package com.eslainter.bluva.editor
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import com.eslainter.bluva.data.AnimationLayer
 import com.eslainter.bluva.data.DrawingPoint
 import com.eslainter.bluva.data.DrawingStroke
+import kotlin.math.sqrt
+import kotlin.random.Random
 
 @Composable
 fun DrawingCanvas(
@@ -52,9 +56,14 @@ fun DrawingCanvas(
     cameraOffsetY: Float,
     showGrid: Boolean,
     currentPoints: MutableList<DrawingPoint>,
-    onCommit: (Int, String, DrawingStroke) -> Unit
+    onCommit: (Int, String, DrawingStroke) -> Unit,
+    onCameraChange: (Float, Float, Float) -> Unit
 ) {
     val latestCommit = rememberUpdatedState(onCommit)
+    val latestCameraChange = rememberUpdatedState(onCameraChange)
+    var viewportZoom by remember(cameraZoom) { mutableFloatStateOf(cameraZoom) }
+    var viewportOffsetX by remember(cameraOffsetX) { mutableFloatStateOf(cameraOffsetX) }
+    var viewportOffsetY by remember(cameraOffsetY) { mutableFloatStateOf(cameraOffsetY) }
     val imageCels: Map<String, ImageBitmap> = remember(layers, frameIndex) {
         layers.mapNotNull { layer ->
             val path = layer.imagePathsByFrame.getOrNull(frameIndex)
@@ -67,77 +76,113 @@ fun DrawingCanvas(
         modifier
             .clip(RoundedCornerShape(8.dp))
             .background(Color.White)
-            .pointerInput(tool, color, brushSize, stabilizer, frameIndex, selectedLayerId) {
-                var drawingFrameIndex = frameIndex
-                var drawingLayerId = selectedLayerId
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        drawingFrameIndex = frameIndex
-                        drawingLayerId = selectedLayerId
-                        currentPoints.clear()
-                        currentPoints.add(
-                            DrawingPoint(
-                                (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
-                                (offset.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            )
+            .pointerInput(tool, color, brushSize, stabilizer, frameIndex, selectedLayerId, cameraZoom, cameraOffsetX, cameraOffsetY) {
+                awaitEachGesture {
+                    val down = awaitPointerEventScope { awaitFirstDown(requireUnconsumed = false) }
+                    val drawingFrameIndex = frameIndex
+                    val drawingLayerId = selectedLayerId
+                    val selectedDepth = layers.firstOrNull { it.id == selectedLayerId }?.depth ?: 0f
+                    val parallax = 1f - selectedDepth.coerceIn(0f, 100f) / 100f
+                    val canvasCenter = Offset(size.width / 2f, size.height / 2f)
+                    fun toDocumentPoint(position: Offset): DrawingPoint {
+                        val zoom = viewportZoom.coerceAtLeast(0.01f)
+                        val localX = (position.x - canvasCenter.x - viewportOffsetX * parallax) / zoom + canvasCenter.x
+                        val localY = (position.y - canvasCenter.y - viewportOffsetY * parallax) / zoom + canvasCenter.y
+                        return DrawingPoint(
+                            (localX / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
+                            (localY / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                         )
-                    },
-                    onDrag = { change, _ ->
-                        val raw = DrawingPoint(
-                            (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
-                            (change.position.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                        )
-                        val previous = currentPoints.lastOrNull()
-                        if (previous == null || stabilizer <= 0) {
-                            currentPoints.add(raw)
-                        } else {
-                            val responsiveness = 1f - stabilizer.coerceIn(0, 100) / 100f * 0.88f
-                            currentPoints.add(DrawingPoint(
-                                previous.x + (raw.x - previous.x) * responsiveness,
-                                previous.y + (raw.y - previous.y) * responsiveness
-                            ))
-                        }
-                        change.consume()
-                    },
-                    onDragEnd = {
-                        if (currentPoints.isNotEmpty()) {
-                            val strokeShape = when (tool) {
-                                "Línea" -> "line"
-                                "Rectángulo" -> "rectangle"
-                                "Elipse" -> "ellipse"
-                                else -> "path"
+                    }
+                    currentPoints.clear()
+                    currentPoints.add(toDocumentPoint(down.position))
+                    var drawing = true
+                    var cameraChanged = false
+                    var previousCentroid: Offset? = null
+                    var previousSpan = 0f
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.size >= 2) {
+                                if (drawing) {
+                                    currentPoints.clear()
+                                    drawing = false
+                                }
+                                val centroid = pressed.map { it.position }.reduce { a, b -> a + b } / pressed.size.toFloat()
+                                val span = pressed.map { (it.position - centroid).getDistance() }.average().toFloat().coerceAtLeast(1f)
+                                val oldCentroid = previousCentroid
+                                if (oldCentroid != null && previousSpan > 0f) {
+                                    viewportZoom = (viewportZoom * (span / previousSpan)).coerceIn(0.25f, 8f)
+                                    val pan = centroid - oldCentroid
+                                    viewportOffsetX = (viewportOffsetX + pan.x).coerceIn(-10000f, 10000f)
+                                    viewportOffsetY = (viewportOffsetY + pan.y).coerceIn(-10000f, 10000f)
+                                    cameraChanged = true
+                                }
+                                previousCentroid = centroid
+                                previousSpan = span
+                                event.changes.forEach { it.consume() }
+                            } else if (pressed.size == 1) {
+                                previousCentroid = null
+                                previousSpan = 0f
+                                val change = pressed.first()
+                                if (drawing) {
+                                    val raw = toDocumentPoint(change.position)
+                                    val previous = currentPoints.lastOrNull()
+                                    if (previous == null || stabilizer <= 0) {
+                                        currentPoints.add(raw)
+                                    } else {
+                                        val responsiveness = 1f - stabilizer.coerceIn(0, 100) / 100f * 0.88f
+                                        currentPoints.add(DrawingPoint(
+                                            previous.x + (raw.x - previous.x) * responsiveness,
+                                            previous.y + (raw.y - previous.y) * responsiveness
+                                        ))
+                                    }
+                                }
+                                change.consume()
+                            } else {
+                                if (drawing && currentPoints.isNotEmpty()) {
+                                    val strokeShape = when (tool) {
+                                        "Línea" -> "line"
+                                        "Rectángulo" -> "rectangle"
+                                        "Elipse" -> "ellipse"
+                                        else -> "path"
+                                    }
+                                    val strokeColor = android.graphics.Color.argb(
+                                        if (tool == "Marcador") 115 else 255,
+                                        android.graphics.Color.red(color),
+                                        android.graphics.Color.green(color),
+                                        android.graphics.Color.blue(color)
+                                    )
+                                    val width = when (tool) {
+                                        "Borrador" -> brushSize * 3f
+                                        "Pincel" -> brushSize * 1.65f
+                                        "Marcador" -> brushSize * 2.2f
+                                        else -> brushSize
+                                    }
+                                    latestCommit.value(
+                                        drawingFrameIndex,
+                                        drawingLayerId,
+                                        DrawingStroke(
+                                            points = currentPoints.toList(),
+                                            color = strokeColor,
+                                            width = width,
+                                            isEraser = tool == "Borrador",
+                                            normalized = true,
+                                            shape = strokeShape,
+                                            brushPreset = brushPreset,
+                                            widthNormalized = false
+                                        )
+                                    )
+                                }
+                                currentPoints.clear()
+                                break
                             }
-                            val strokeColor = android.graphics.Color.argb(
-                                if (tool == "Marcador") 115 else 255,
-                                android.graphics.Color.red(color),
-                                android.graphics.Color.green(color),
-                                android.graphics.Color.blue(color)
-                            )
-                            val width = when (tool) {
-                                "Borrador" -> brushSize * 3f
-                                "Pincel" -> brushSize * 1.65f
-                                "Marcador" -> brushSize * 2.2f
-                                else -> brushSize
-                            }
-                            val minCanvasSide = minOf(size.width, size.height).toFloat().coerceAtLeast(1f)
-                            latestCommit.value(
-                                drawingFrameIndex,
-                                drawingLayerId,
-                                DrawingStroke(
-                                    points = currentPoints.toList(),
-                                    color = strokeColor,
-                                    width = width / minCanvasSide,
-                                    isEraser = tool == "Borrador",
-                                    normalized = true,
-                                    shape = strokeShape,
-                                    brushPreset = brushPreset
-                                )
-                            )
                         }
-                        currentPoints.clear()
-                    },
-                    onDragCancel = { currentPoints.clear() }
-                )
+                    }
+                    if (cameraChanged) {
+                        latestCameraChange.value(viewportZoom, viewportOffsetX, viewportOffsetY)
+                    }
+                }
             }
     ) {
         val canvasCenter = Offset(size.width / 2f, size.height / 2f)
@@ -172,7 +217,8 @@ fun DrawingCanvas(
                 "Suave" -> 1.12f
                 else -> 1f
             }
-            val width = (if (stroke.normalized) stroke.width * size.minDimension else stroke.width) * presetWidth
+            val baseWidth = (if (stroke.widthNormalized) stroke.width * size.minDimension else stroke.width)
+            val width = baseWidth * presetWidth
             val paint = tint ?: Color(stroke.color).copy(alpha = Color(stroke.color).alpha * layerOpacity * presetAlpha)
             val start = points.first()
             val end = points.last()
@@ -255,8 +301,8 @@ fun DrawingCanvas(
             // Isolate each cel plane so an eraser affects only that layer.
             drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
             withTransform({
-                translate(cameraOffsetX * parallax, cameraOffsetY * parallax)
-                scale(cameraZoom * depthScale, cameraZoom * depthScale, canvasCenter)
+                translate(viewportOffsetX * parallax, viewportOffsetY * parallax)
+                scale(viewportZoom * depthScale, viewportZoom * depthScale, canvasCenter)
             }) {
                 imageCels[layer.id]?.let { bitmap: ImageBitmap ->
                     val scale = minOf(size.width / bitmap.width, size.height / bitmap.height)
@@ -281,11 +327,12 @@ fun DrawingCanvas(
                         DrawingStroke(
                             points = currentPoints.toList(),
                             color = color,
-                            width = brushSize / size.minDimension.coerceAtLeast(1f),
+                            width = brushSize,
                             isEraser = tool == "Borrador",
                             normalized = true,
                             shape = previewShape,
-                            brushPreset = brushPreset
+                            brushPreset = brushPreset,
+                            widthNormalized = false
                         )
                     )
                 }
