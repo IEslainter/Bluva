@@ -81,14 +81,14 @@ fun BluvaApp() {
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
 
     LaunchedEffect(updateChannel) {
-        val lastCheck = preferences.getLong("last_update_check", 0L)
+        val lastCheck = preferences.getLong("last_update_check_$updateChannel", 0L)
         if (System.currentTimeMillis() - lastCheck < 6 * 60 * 60 * 1000L) return@LaunchedEffect
         updateChecking = true
         val result = runCatching {
             withContext(Dispatchers.IO) { UpdateManager.findUpdate(context, updateChannel) }
         }
         result.onSuccess { release ->
-            preferences.edit().putLong("last_update_check", System.currentTimeMillis()).apply()
+            preferences.edit().putLong("last_update_check_$updateChannel", System.currentTimeMillis()).apply()
             availableUpdate = release
             if (release != null) showUpdateDialog = true
         }
