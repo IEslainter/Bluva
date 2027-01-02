@@ -118,7 +118,7 @@ fun DrawingCanvas(
                                 val oldCentroid = previousCentroid
                                 if (oldCentroid != null && previousSpan > 0f) {
                                     val oldZoom = viewportZoom
-                                    val newZoom = (oldZoom * (span / previousSpan)).coerceIn(0.25f, 4f)
+                                    val newZoom = (oldZoom * (span / previousSpan)).coerceIn(0.5f, 2.5f)
                                     val zoomFactor = newZoom / oldZoom.coerceAtLeast(0.01f)
                                     viewportOffsetX = (
                                         centroid.x - canvasCenter.x -
@@ -182,7 +182,7 @@ fun DrawingCanvas(
                                             isEraser = tool == "Borrador",
                                             normalized = true,
                                             shape = strokeShape,
-                                            brushPreset = if (tool == "Lápiz") "Grafito" else brushPreset,
+                                            brushPreset = if (tool == "Lápiz") "Lápiz" else brushPreset,
                                             widthNormalized = false
                                         )
                                     )
