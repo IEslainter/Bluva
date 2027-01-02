@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -80,7 +82,7 @@ fun DrawingCanvas(
             .background(Color.White)
             .pointerInput(tool, color, brushSize, stabilizer, frameIndex, selectedLayerId, cameraZoom, cameraOffsetX, cameraOffsetY) {
                 awaitEachGesture {
-                    val down = awaitPointerEventScope { awaitFirstDown(requireUnconsumed = false) }
+                    val down = awaitFirstDown(requireUnconsumed = false)
                     val drawingFrameIndex = frameIndex
                     val drawingLayerId = selectedLayerId
                     val selectedDepth = layers.firstOrNull { it.id == selectedLayerId }?.depth ?: 0f
@@ -102,8 +104,7 @@ fun DrawingCanvas(
                     var cameraChanged = false
                     var previousCentroid: Offset? = null
                     var previousSpan = 0f
-                    awaitPointerEventScope {
-                        while (true) {
+                    while (true) {
                             val event = awaitPointerEvent()
                             val pressed = event.changes.filter { it.pressed }
                             if (pressed.size >= 2) {
@@ -188,7 +189,6 @@ fun DrawingCanvas(
                                 currentPoints.clear()
                                 break
                             }
-                        }
                     }
                     if (cameraChanged) {
                         latestCameraChange.value(viewportZoom, viewportOffsetX, viewportOffsetY)
