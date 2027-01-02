@@ -44,14 +44,6 @@ data class AudioClip(
     val muted: Boolean = false
 )
 
-data class ReusableDrawing(
-    val id: String = UUID.randomUUID().toString(),
-    val name: String,
-    val category: String = "General",
-    val strokes: List<DrawingStroke> = emptyList(),
-    val createdAt: Long = System.currentTimeMillis()
-)
-
 data class AnimationProject(
     val id: String,
     val name: String,
@@ -82,5 +74,4 @@ data class AnimationProject(
     val lipSyncCues: Map<Int, String> = emptyMap(),
     val brushPreset: String = "Lápiz",
     val updatedAt: Long = System.currentTimeMillis(),
-    val drawingLibrary: List<ReusableDrawing> = emptyList()
 )
