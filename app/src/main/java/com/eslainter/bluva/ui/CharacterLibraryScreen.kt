@@ -38,9 +38,8 @@ fun CharacterLibraryScreen(
     val character = snapshot.characters.firstOrNull { it.id == selectedCharacter }
     val folders = snapshot.folders[selectedCharacter].orEmpty()
     val prefix = if (folderPath.isBlank()) "" else "$folderPath/"
-    val childFolders = folders.filter { path ->
-        path.startsWith(prefix) && path.removePrefix(prefix).isNotBlank() && !path.removePrefix(prefix).contains("/")
-    }.map { it.removePrefix(prefix) }.distinct().sorted()
+    val childFolders = folders.filter { it.startsWith(prefix) }
+        .map { it.removePrefix(prefix).substringBefore("/") }.filter { it.isNotBlank() }.distinct().sorted()
     val visibleAssets = snapshot.assets.filter { it.characterId == selectedCharacter && it.folderPath == folderPath }
 
     Column(Modifier.fillMaxSize().background(bg).padding(14.dp)) {
