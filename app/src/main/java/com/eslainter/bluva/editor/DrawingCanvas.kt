@@ -94,7 +94,7 @@ fun DrawingCanvas(
         Modifier.fillMaxSize()
             .clip(RoundedCornerShape(5.dp))
             .background(backgroundColor)
-            .pointerInput(tool, color, brushSize, stabilizer, brushPreset, frameIndex, selectedLayerId, selectedLayerDepth, documentMinSide, cameraZoom, cameraOffsetX, cameraOffsetY) {
+            .pointerInput(tool, color, brushSize, stabilizer, brushPreset, customBrushPath, frameIndex, selectedLayerId, selectedLayerDepth, documentMinSide, cameraZoom, cameraOffsetX, cameraOffsetY) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val drawingFrameIndex = frameIndex
