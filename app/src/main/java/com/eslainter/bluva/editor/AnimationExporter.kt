@@ -151,7 +151,7 @@ object AnimationExporter {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = stroke.color
             style = Paint.Style.STROKE
-            strokeWidth = if (stroke.normalized) stroke.width * minOf(width, height) else stroke.width
+            strokeWidth = if (stroke.widthNormalized) stroke.width * minOf(width, height) else stroke.width
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
             if (stroke.isEraser) xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
