@@ -107,17 +107,6 @@ object ProjectStorage {
                 }
             })
             put("brushPreset", project.brushPreset)
-            put("drawingLibrary", JSONArray().apply {
-                project.drawingLibrary.forEach { asset ->
-                    put(JSONObject().apply {
-                        put("id", asset.id)
-                        put("name", asset.name)
-                        put("category", asset.category)
-                        put("createdAt", asset.createdAt)
-                        put("strokes", strokesToJson(asset.strokes))
-                    })
-                }
-            })
             put("lipSyncCues", JSONObject().apply {
                 project.lipSyncCues.forEach { (frame, cue) ->
                     if (frame >= 0 && cue in setOf("A", "E", "I", "O", "U", "M-B-P", "F-V", "L", "Sonrisa", "Cerrada", "Abierta")) {
@@ -351,24 +340,6 @@ object ProjectStorage {
                             }
                         } ?: emptyMap(),
                         updatedAt = json.optLong("updatedAt", System.currentTimeMillis()),
-                        drawingLibrary = json.optJSONArray("drawingLibrary")?.let { assets ->
-                            buildList {
-                                for (i in 0 until assets.length()) {
-                                    val item = assets.optJSONObject(i) ?: continue
-                                    val name = item.optString("name").trim()
-                                    val strokes = jsonToStrokes(item.optJSONArray("strokes"))
-                                    if (name.isNotBlank() && strokes.isNotEmpty()) add(
-                                        ReusableDrawing(
-                                            id = item.optString("id").ifBlank { "drawing_$i" },
-                                            name = name.take(80),
-                                            category = item.optString("category", "General").take(40),
-                                            strokes = strokes,
-                                            createdAt = item.optLong("createdAt", System.currentTimeMillis())
-                                        )
-                                    )
-                                }
-                            }
-                        } ?: emptyList()
                     )
                 } catch (_: Exception) {
                     null
